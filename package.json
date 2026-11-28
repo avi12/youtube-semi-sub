@@ -57,7 +57,7 @@
     "@wxt-dev/module-svelte": "2.0.5",
     "eslint": "^10.15.0",
     "eslint-plugin-svelte": "3.24.1",
-    "ext-dev-server": "github:avi12/ext-dev-server#v0.2.1",
+    "ext-dev-server": "github:avi12/ext-dev-server#v0.2.2",
     "fallow": "2.103.0",
     "globals": "^17.13.0",
     "happy-dom": "^21.0.4",
