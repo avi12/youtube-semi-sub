@@ -1,0 +1,15 @@
+# The shared dev server's settings (ext-dev-server); everything else keeps its default
+start-url = "https://www.youtube.com/feed/subscriptions"
+output-directory = ".output"
+output-template = "{browser}-mv3-dev"
+# The popup is the only page with a Svelte source the hot compiler reads; its layer holds the entrypoint
+entrypoints-directory = "src/layers/popup/entrypoints"
+
+[swap]
+# Its fetch and Polymer hooks wrap YouTube's own objects at document_start and can't run twice in one page
+reload-tabs-for = ["content-scripts/main-world.js"]
+
+[pages]
+"popup.html" = "hot"
+# Holds the 1.9 GB AI model's session: never reloaded for a change that isn't its own
+keep-alive = ["offscreen-ai.html"]

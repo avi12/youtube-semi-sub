@@ -4,12 +4,10 @@ node_modules/
 .fallow/
 .svelte-check/
 user-profiles/
+.dev-logs/
 tmp/
 *.log
 stats.html
-/dev-server/target/
-/tools/target/
-.chrome-for-testing/
 
 # Credentials - never commit
 keys/
