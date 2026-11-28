@@ -148,19 +148,15 @@ After each modification - every bug fix included, before reporting it done - run
 - Exemptions live in config with a reason, never as a disable comment: `naming/convention` `allowedNames`/`allowedPatterns` in `.oxlintrc.json` (Chrome's `LanguageModel` global, WXT's `$`-suffixed storage version keys), and a `house/positional-parameters` override for `src/layers/filter-editor/preview/tile-motion.ts` because Svelte's `animate` calls `slideTile(node, { from, to })`
 - `.fallowrc.json` turns `unused-enum-members` off for `src/lib/youtube/page/elements/yt-icon.ts` and `button-view-model.ts`: they list every icon of YouTube's `icons:` set and every button style, type, size and state its bundle names, used or not
 - `.oxfmtrc.json` ignores `**/fixtures/**`: the recorded pages and responses must stay byte-exact
-- `dev-server/bindings/` and `tools/bindings/` are ignored by the linters and the formatter: ts-rs generates them (`cargo test` rewrites them and fails on drift)
-- `tools/assets/browsers/` and `tools/assets/payload/` are ignored too: snippets evaluated inside the browser (expression statements, no module scope)
-- `.fallowrc.json` ignores `tools/assets/**`: the dev server reads those files as text, so nothing imports them
 
 # Dev
 
-- `bun run dev` (Chromium) / `bun run dev:firefox`: the Rust dev server, ported from youtube-downloader. `tools/` is the `devtool` binary (launcher, browser targets, HMR build, build diffing), `dev-server/` its library (watcher, rebuild loop, CDP and RDP drivers). It rebuilds on a change under `src/` and applies the smallest update, keeping YouTube tabs open:
-  - A popup or dialog component hot-swaps in place
-  - Other `bridge` content script code restarts that script, with no extension or tab reload; the dev server drops its message handlers first, so tie any other registration to the content script context
-  - A `main-world` change reloads the extension; no tab is reloaded, so open tabs keep the old page script
-- `src` carries no dev-only code or permission; `scripting` is added to dev builds only
-- WXT builds Firefox as MV2 unless told otherwise: `tools/assets/dev/wxt-build-worker.mjs` pins MV3
-- `bun run dev:android`: the same dev server on Firefox for Android over adb (`--android-serial` when several devices are connected, `--android-package` for Beta or Nightly; "Remote debugging via USB" must be on). The extension is installed as a temporary add-on from `/data/local/tmp/devtool/<gecko id>` on the device, which every build is copied into (changed files only, the HMR manifest last); reloads, background swaps and HMR then go through the same RDP target as desktop Firefox, on the port adb forwards. Stopping it leaves Firefox running. A second dev server beside it needs its own `--cdp-port` (the HMR port derives from it) and `--out-dir`
-- Dev ports: CDP 9280 (Linux 9281), Firefox 9282, Marionette 2838. Profiles live in `user-profiles/`, seeded once from your own (Chromium: bookmarks; Firefox: session files); `--profile-dir` and `--mute-audio` are for test runs
-- Gates for the Rust side: `bun run tools:test`, `bun run dev-server:test` (`bun run lint` runs fmt, clippy and deny), and `bun run assets:check` for the injected scripts
+- `bun run dev` (Chrome) / `bun run dev:opera` / `bun run dev:firefox` / `bun run dev:android` run the shared dev server ext-dev-server (`github:avi12/ext-dev-server`, pinned by tag in `package.json`; its `README.md` and `CLAUDE.md` in `node_modules/ext-dev-server/` document how it works). The first run compiles it. Its settings are in `devserver.toml`; a change to the dev server itself is made in ext-dev-server and reaches this project by bumping the pin
+- It builds with WXT (`wxt build --mv3`, so Firefox is MV3 too) into `.output/<browser>-mv3-dev/`, through `wxt.config.ts` as is, opens a muted clone of your browser profile under `user-profiles/` on the subscriptions feed, and on a change under `src/` hot swaps the rebuild, keeping YouTube tabs open:
+  - The `bridge` content script, the page stylesheets and (on Chromium) the background swap in place; the bridge's old copy is retired through its content script context, so tie every registration and UI to it
+  - A `main-world` change reloads the YouTube tabs it runs in (`[swap] reload-tabs-for`): its fetch and Polymer hooks can't run twice in one page
+  - The popup's Svelte components swap in place keeping state on Chromium (`[pages]` `hot`); the offscreen AI page is left alone unless its own output changed (`keep-alive`)
+- `src` and the shipped manifest carry no dev-only code or permission
+- `bun run dev:android` needs adb and Firefox for Android with "Remote debugging via USB" on; `--android-serial` picks one of several devices (`bun run dev:android -- --android-serial <serial>`), and `[android] package` in `devserver.toml` picks Beta (`org.mozilla.firefox_beta`) or Nightly (`org.mozilla.fenix`). Stopping it leaves Firefox running
+- CDP ports: Chrome 9333, Opera 9340 (or the next free one). Each session logs to `.dev-logs/<browser>.log`
 - Firefox first when verifying cross-browser behaviour - it is the strictest environment
