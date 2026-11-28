@@ -27,11 +27,6 @@
     "**/package-lock.json",
     "**/yarn.lock",
     "**/bun.lock",
-    "**/fixtures/**",
-    ".chrome-for-testing/**",
-    "dev-server/bindings/**",
-    "tools/bindings/**",
-    "tools/assets/browsers/**",
-    "tools/assets/payload/**"
+    "**/fixtures/**"
   ]
 }
