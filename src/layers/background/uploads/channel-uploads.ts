@@ -73,6 +73,7 @@ export function withKnownTabDetails({
 
     const durationSeconds = video.durationSeconds ?? known.durationSeconds;
     const isMembersOnly = video.isMembersOnly ?? known.isMembersOnly;
+    const isLiveStream = video.isLiveStream ?? known.isLiveStream;
     const filled: FeedVideo = {
       ...video,
       ...(durationSeconds !== undefined && {
@@ -80,6 +81,9 @@ export function withKnownTabDetails({
       }),
       ...(isMembersOnly !== undefined && {
         isMembersOnly
+      }),
+      ...(isLiveStream !== undefined && {
+        isLiveStream
       })
     };
     return filled;
