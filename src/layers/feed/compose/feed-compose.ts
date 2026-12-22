@@ -1,6 +1,7 @@
 import { planFeedBand, reflowBandIntoRuns } from "#feed/compose/band/feed-band";
 import { buildFeedItem, findTemplate } from "#feed/compose/band/feed-item-builder";
 import type { FeedSlot } from "#feed/compose/feed-slot";
+import { planShelfRemovals } from "#feed/compose/shelf/shelf-removals";
 import { buildShortsItem } from "#feed/compose/shelf/shorts-item-builder";
 import { planShortsShelf } from "#feed/compose/shelf/shorts-shelf";
 import type { VideoRenderer } from "#feed/items/feed-schemas";
@@ -11,7 +12,7 @@ import type { ShortsLockup } from "@/lib/youtube/schemas/renderers";
 
 /**
  * Where the semi-subscribed `videos` go - regular videos into the Latest band, Shorts into the feed's Shorts shelf when
- * it has one - and which of `removedVideoIds` leave either
+ * it has one - and which of `removedVideoIds` leave the band and every shelf
  */
 export function planFeed({ contents, videos, now, removedVideoIds, anchors }: Parameters<typeof planFeedBand>[0]) {
   const band = planFeedBand({
@@ -27,12 +28,22 @@ export function planFeed({ contents, videos, now, removedVideoIds, anchors }: Pa
     removedVideoIds,
     isWithinLoadedSpan: band.isWithinLoadedSpan
   });
+  const shelfRemovals = planShelfRemovals({
+    contents,
+    removedVideoIds,
+    iSkipped: shelf?.iItem ?? -1
+  });
   return {
     band,
     shelf,
+    shelfRemovals,
     insertedVideos: [...band.insertedVideos, ...(shelf?.insertedShorts ?? [])],
-    removedIds: [...band.removedIds, ...(shelf?.removedIds ?? [])],
-    isChanged: band.isChanged || !!shelf?.isChanged
+    removedIds: [
+      ...band.removedIds,
+      ...(shelf?.removedIds ?? []),
+      ...shelfRemovals.flatMap(removal => removal.removedIds)
+    ],
+    isChanged: band.isChanged || !!shelf?.isChanged || shelfRemovals.length > 0
   };
 }
 
@@ -140,14 +151,20 @@ export function composeFeedContents({
   const bandRemovedIds = band ? plan.band.removedIds : [];
   const shelfRemovedIds = shelfItems ? (shelf?.removedIds ?? []) : [];
   const insertedIds = [...(band?.insertedIds ?? []), ...(shelfItems?.insertedIds ?? [])];
-  const removedIds = [...bandRemovedIds, ...shelfRemovedIds];
+  const removedIds = [
+    ...bandRemovedIds,
+    ...shelfRemovedIds,
+    ...plan.shelfRemovals.flatMap(removal => removal.removedIds)
+  ];
   const isChanged = insertedIds.length > 0 || removedIds.length > 0;
   if (!isChanged) {
     return null;
   }
 
-  const withShelf =
-    shelf && shelfItems ? contents.with(shelf.iItem, shelf.shelf.withItems(shelfItems.items)) : contents;
+  let withShelf = shelf && shelfItems ? contents.with(shelf.iItem, shelf.shelf.withItems(shelfItems.items)) : contents;
+  for (const removal of plan.shelfRemovals) {
+    withShelf = withShelf.with(removal.iItem, removal.item);
+  }
   return {
     contents: band
       ? reflowBandIntoRuns({

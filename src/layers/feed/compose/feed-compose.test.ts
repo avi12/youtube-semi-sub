@@ -6,6 +6,7 @@ import {
   desktopChannelTabLockup,
   desktopFeedItem,
   feedVideo,
+  mostRelevantShelf,
   NOW,
   shortsShelf,
   videoId
@@ -222,6 +223,18 @@ describe("composeFeedContents", () => {
     });
     expect(composed?.removedIds).toEqual([videoId(90)]);
     expect(shelfItemsFromGridItem(composed?.contents[2])).toEqual([]);
+  });
+
+  it('takes removed videos out of every other shelf, such as "Most relevant", keeping its place', () => {
+    const contents = [mostRelevantShelf([1, 70, 71]), ...feedContents()];
+    const composed = compose({
+      contents,
+      videos: [],
+      removedVideoIds: new Set([videoId(1), videoId(70)])
+    });
+    expect(composed?.removedIds).toEqual([videoId(1), videoId(1), videoId(70)]);
+    expect(shelfItemsFromGridItem(composed?.contents[0]).map(videoIdFromShelfItem)).toEqual([videoId(71)]);
+    expect(ids(composed?.contents ?? [])).toEqual(["marker", videoId(2), videoId(3), "marker", "marker"]);
   });
 
   it("leaves Shorts out of a feed without a Shorts shelf", () => {
