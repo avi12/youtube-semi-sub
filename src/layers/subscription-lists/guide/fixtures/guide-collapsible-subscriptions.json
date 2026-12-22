@@ -1,0 +1,1191 @@
+{
+  "responseContext": {
+    "maxAgeSeconds": 900
+  },
+  "items": [
+    {
+      "guideSectionRenderer": {
+        "items": [
+          {
+            "guideEntryRenderer": {
+              "navigationEndpoint": {
+                "commandMetadata": {
+                  "webCommandMetadata": {
+                    "url": "/",
+                    "webPageType": "WEB_PAGE_TYPE_BROWSE",
+                    "rootVe": 3854,
+                    "apiUrl": "/youtubei/v1/browse"
+                  }
+                },
+                "browseEndpoint": {
+                  "browseId": "FEwhat_to_watch"
+                }
+              },
+              "icon": {
+                "iconType": "TAB_HOME_CAIRO"
+              },
+              "formattedTitle": {
+                "simpleText": "Home"
+              },
+              "accessibility": {
+                "accessibilityData": {
+                  "label": "Home"
+                }
+              },
+              "isPrimary": true
+            }
+          },
+          {
+            "guideEntryRenderer": {
+              "icon": {
+                "iconType": "TAB_SHORTS_CAIRO"
+              },
+              "formattedTitle": {
+                "simpleText": "Shorts"
+              },
+              "accessibility": {
+                "accessibilityData": {
+                  "label": "Shorts"
+                }
+              },
+              "serviceEndpoint": {
+                "commandMetadata": {
+                  "webCommandMetadata": {
+                    "url": "/shorts/",
+                    "webPageType": "WEB_PAGE_TYPE_SHORTS",
+                    "rootVe": 37414
+                  }
+                },
+                "reelWatchEndpoint": {
+                  "playerParams": "8AEBuAQPkAcC",
+                  "overlay": {
+                    "reelPlayerOverlayRenderer": {
+                      "style": "REEL_PLAYER_OVERLAY_STYLE_SHORTS",
+                      "reelPlayerNavigationModel": "REEL_PLAYER_NAVIGATION_MODEL_UNSPECIFIED"
+                    }
+                  },
+                  "params": "CA8%3D",
+                  "sequenceProvider": "REEL_WATCH_SEQUENCE_PROVIDER_RPC",
+                  "inputType": "REEL_WATCH_INPUT_TYPE_SEEDLESS",
+                  "updateKey": "EhhTSE9SVFNfU0VFRExFU1NfRU5EUE9JTlQg5gEoAQ%3D%3D",
+                  "loggingContext": {
+                    "vssLoggingContext": {
+                      "serializedContextData": "CgIIDA%3D%3D"
+                    },
+                    "qoeLoggingContext": {
+                      "serializedContextData": "CgIIDA%3D%3D"
+                    }
+                  },
+                  "ustreamerConfig": "CAw="
+                }
+              },
+              "isPrimary": true
+            }
+          },
+          {
+            "guideCollapsibleSectionEntryRenderer": {
+              "headerEntry": {
+                "guideEntryRenderer": {
+                  "navigationEndpoint": {
+                    "commandMetadata": {
+                      "webCommandMetadata": {
+                        "url": "/feed/you",
+                        "webPageType": "WEB_PAGE_TYPE_BROWSE",
+                        "rootVe": 6827,
+                        "apiUrl": "/youtubei/v1/browse"
+                      }
+                    },
+                    "browseEndpoint": {
+                      "browseId": "FElibrary",
+                      "params": "KgN5b3U%3D"
+                    }
+                  },
+                  "icon": {
+                    "iconType": "ACCOUNT_CIRCLE_CAIRO"
+                  },
+                  "formattedTitle": {
+                    "simpleText": "You"
+                  },
+                  "accessibility": {
+                    "accessibilityData": {
+                      "label": "You"
+                    }
+                  },
+                  "targetId": "library-guide-item",
+                  "isPrimary": true
+                }
+              },
+              "expanderIcon": {
+                "iconType": "EXPAND"
+              },
+              "collapserIcon": {
+                "iconType": "COLLAPSE"
+              },
+              "sectionItems": [
+                {
+                  "guideEntryRenderer": {
+                    "navigationEndpoint": {
+                      "commandMetadata": {
+                        "webCommandMetadata": {
+                          "url": "/feed/history",
+                          "webPageType": "WEB_PAGE_TYPE_BROWSE",
+                          "rootVe": 6827,
+                          "apiUrl": "/youtubei/v1/browse"
+                        }
+                      },
+                      "browseEndpoint": {
+                        "browseId": "FEhistory"
+                      }
+                    },
+                    "icon": {
+                      "iconType": "WATCH_HISTORY_CAIRO"
+                    },
+                    "formattedTitle": {
+                      "simpleText": "History"
+                    },
+                    "accessibility": {
+                      "accessibilityData": {
+                        "label": "History"
+                      }
+                    }
+                  }
+                },
+                {
+                  "guideEntryRenderer": {
+                    "navigationEndpoint": {
+                      "commandMetadata": {
+                        "webCommandMetadata": {
+                          "url": "/feed/playlists",
+                          "webPageType": "WEB_PAGE_TYPE_BROWSE",
+                          "rootVe": 6827,
+                          "apiUrl": "/youtubei/v1/browse"
+                        }
+                      },
+                      "browseEndpoint": {
+                        "browseId": "FEplaylist_aggregation"
+                      }
+                    },
+                    "icon": {
+                      "iconType": "PLAYLISTS_CAIRO"
+                    },
+                    "formattedTitle": {
+                      "simpleText": "Playlists"
+                    },
+                    "accessibility": {
+                      "accessibilityData": {
+                        "label": "Playlists"
+                      }
+                    }
+                  }
+                },
+                {
+                  "guideEntryRenderer": {
+                    "navigationEndpoint": {
+                      "commandMetadata": {
+                        "webCommandMetadata": {
+                          "url": "/playlist?list=WL",
+                          "webPageType": "WEB_PAGE_TYPE_PLAYLIST",
+                          "rootVe": 5754,
+                          "apiUrl": "/youtubei/v1/browse"
+                        }
+                      },
+                      "browseEndpoint": {
+                        "browseId": "VLWL"
+                      }
+                    },
+                    "icon": {
+                      "iconType": "WATCH_LATER_CAIRO"
+                    },
+                    "formattedTitle": {
+                      "simpleText": "Watch later"
+                    },
+                    "accessibility": {
+                      "accessibilityData": {
+                        "label": "Watch later"
+                      }
+                    }
+                  }
+                },
+                {
+                  "guideDownloadsEntryRenderer": {
+                    "alwaysShow": false,
+                    "entryRenderer": {
+                      "guideEntryRenderer": {
+                        "navigationEndpoint": {
+                          "commandMetadata": {
+                            "webCommandMetadata": {
+                              "url": "/feed/downloads",
+                              "webPageType": "WEB_PAGE_TYPE_BROWSE",
+                              "rootVe": 42352,
+                              "apiUrl": "/youtubei/v1/browse"
+                            }
+                          },
+                          "browseEndpoint": {
+                            "browseId": "FEdownloads"
+                          }
+                        },
+                        "icon": {
+                          "iconType": "OFFLINE_DOWNLOAD_CAIRO"
+                        },
+                        "formattedTitle": {
+                          "simpleText": "Downloads"
+                        },
+                        "accessibility": {
+                          "accessibilityData": {
+                            "label": "Downloads"
+                          }
+                        },
+                        "targetId": "downloads-guide-item",
+                        "isPrimary": true
+                      }
+                    }
+                  }
+                },
+                {
+                  "guideEntryRenderer": {
+                    "navigationEndpoint": {
+                      "commandMetadata": {
+                        "webCommandMetadata": {
+                          "url": "/playlist?list=LL",
+                          "webPageType": "WEB_PAGE_TYPE_PLAYLIST",
+                          "rootVe": 5754,
+                          "apiUrl": "/youtubei/v1/browse"
+                        }
+                      },
+                      "browseEndpoint": {
+                        "browseId": "VLLL"
+                      }
+                    },
+                    "icon": {
+                      "iconType": "LIKES_PLAYLIST_CAIRO"
+                    },
+                    "formattedTitle": {
+                      "simpleText": "Liked videos"
+                    },
+                    "accessibility": {
+                      "accessibilityData": {
+                        "label": "Liked videos"
+                      }
+                    },
+                    "entryData": {
+                      "guideEntryData": {
+                        "guideEntryId": "LL"
+                      }
+                    }
+                  }
+                },
+                {
+                  "guideEntryRenderer": {
+                    "navigationEndpoint": {
+                      "commandMetadata": {
+                        "webCommandMetadata": {
+                          "url": "/create_channel?channel_creation_token=TOKEN&upsell=channel",
+                          "webPageType": "WEB_PAGE_TYPE_UNKNOWN",
+                          "rootVe": 83769,
+                          "apiUrl": "/youtubei/v1/channel/get_channel_creation_form"
+                        }
+                      },
+                      "channelCreationFormEndpoint": {
+                        "channelCreationToken": "TOKEN",
+                        "source": "MY_CHANNEL_CHANNEL_CREATION_SOURCE"
+                      }
+                    },
+                    "icon": {
+                      "iconType": "MY_VIDEOS_CAIRO"
+                    },
+                    "formattedTitle": {
+                      "simpleText": "Your videos"
+                    },
+                    "accessibility": {
+                      "accessibilityData": {
+                        "label": "Your videos"
+                      }
+                    }
+                  }
+                }
+              ],
+              "expandedItemCount": 4,
+              "isCollapsed": false
+            }
+          },
+          {
+            "guideCollapsibleSectionEntryRenderer": {
+              "headerEntry": {
+                "guideEntryRenderer": {
+                  "entryData": {
+                    "guideEntryData": {
+                      "guideEntryId": "subscriptions-channels-header"
+                    }
+                  },
+                  "navigationEndpoint": {
+                    "commandMetadata": {
+                      "webCommandMetadata": {
+                        "url": "/feed/subscriptions",
+                        "webPageType": "WEB_PAGE_TYPE_BROWSE",
+                        "rootVe": 96368,
+                        "apiUrl": "/youtubei/v1/browse"
+                      }
+                    },
+                    "browseEndpoint": {
+                      "browseId": "FEsubscriptions"
+                    }
+                  },
+                  "icon": {
+                    "iconType": "TAB_SUBSCRIPTIONS_CAIRO"
+                  },
+                  "formattedTitle": {
+                    "simpleText": "Subscriptions"
+                  },
+                  "accessibility": {
+                    "accessibilityData": {
+                      "label": "Subscriptions"
+                    }
+                  },
+                  "presentationStyle": "GUIDE_ENTRY_PRESENTATION_STYLE_NONE",
+                  "targetId": "subscriptions-guide-item",
+                  "isPrimary": true
+                }
+              },
+              "sectionItems": [
+                {
+                  "guideEntryRenderer": {
+                    "navigationEndpoint": {
+                      "commandMetadata": {
+                        "webCommandMetadata": {
+                          "url": "/@ShortCircuit",
+                          "webPageType": "WEB_PAGE_TYPE_CHANNEL",
+                          "rootVe": 3611,
+                          "apiUrl": "/youtubei/v1/browse"
+                        }
+                      },
+                      "browseEndpoint": {
+                        "browseId": "UCdBK94H6oZT2Q7l0-b0xmMg",
+                        "canonicalBaseUrl": "/@ShortCircuit"
+                      }
+                    },
+                    "thumbnail": {
+                      "thumbnails": [
+                        {
+                          "url": "https://yt3.ggpht.com/ytc/AIdro_mDZiWSYXmBc_fiS3QG-Uh5mJRdww9Z-2qUDeXtMZhGTQ=s88-c-k-c0x00ffffff-no-rj"
+                        }
+                      ]
+                    },
+                    "badges": {
+                      "liveBroadcasting": false
+                    },
+                    "formattedTitle": {
+                      "simpleText": "ShortCircuit"
+                    },
+                    "accessibility": {
+                      "accessibilityData": {
+                        "label": "ShortCircuit. New content available."
+                      }
+                    },
+                    "entryData": {
+                      "guideEntryData": {
+                        "guideEntryId": "UCdBK94H6oZT2Q7l0-b0xmMg"
+                      }
+                    },
+                    "presentationStyle": "GUIDE_ENTRY_PRESENTATION_STYLE_NEW_CONTENT"
+                  }
+                },
+                {
+                  "guideEntryRenderer": {
+                    "navigationEndpoint": {
+                      "commandMetadata": {
+                        "webCommandMetadata": {
+                          "url": "/@JerryRigEverything",
+                          "webPageType": "WEB_PAGE_TYPE_CHANNEL",
+                          "rootVe": 3611,
+                          "apiUrl": "/youtubei/v1/browse"
+                        }
+                      },
+                      "browseEndpoint": {
+                        "browseId": "UCWFKCr40YwOZQx8FHU_ZqqQ",
+                        "canonicalBaseUrl": "/@JerryRigEverything"
+                      }
+                    },
+                    "thumbnail": {
+                      "thumbnails": [
+                        {
+                          "url": "https://yt3.ggpht.com/ebXyJhsgpfIHg4PXw3eSFTeSx6Ud1us26Gwgshe9jPBvSu82SpQkFmc1GK7q2Go2KJePYQ5Icg=s88-c-k-c0x00ffffff-no-rj"
+                        }
+                      ]
+                    },
+                    "badges": {
+                      "liveBroadcasting": false
+                    },
+                    "formattedTitle": {
+                      "simpleText": "JerryRigEverything"
+                    },
+                    "accessibility": {
+                      "accessibilityData": {
+                        "label": "JerryRigEverything. New content available."
+                      }
+                    },
+                    "entryData": {
+                      "guideEntryData": {
+                        "guideEntryId": "UCWFKCr40YwOZQx8FHU_ZqqQ"
+                      }
+                    },
+                    "presentationStyle": "GUIDE_ENTRY_PRESENTATION_STYLE_NEW_CONTENT"
+                  }
+                },
+                {
+                  "guideEntryRenderer": {
+                    "navigationEndpoint": {
+                      "commandMetadata": {
+                        "webCommandMetadata": {
+                          "url": "/@donkey_youtube",
+                          "webPageType": "WEB_PAGE_TYPE_CHANNEL",
+                          "rootVe": 3611,
+                          "apiUrl": "/youtubei/v1/browse"
+                        }
+                      },
+                      "browseEndpoint": {
+                        "browseId": "UCJRqEmllAd-L74JtQ9Zkqzg",
+                        "canonicalBaseUrl": "/@donkey_youtube"
+                      }
+                    },
+                    "thumbnail": {
+                      "thumbnails": [
+                        {
+                          "url": "https://yt3.ggpht.com/mkqbSokvda0XzY_nn269kpWqtHj7r4QWuPAXeEocnnSp4pqHmKuW2JzJIx9hu31uNex8ozjP=s88-c-k-c0x00ffffff-no-rj"
+                        }
+                      ]
+                    },
+                    "badges": {
+                      "liveBroadcasting": false
+                    },
+                    "formattedTitle": {
+                      "simpleText": "דונקי - אור בוטבול ועמרי הכהן"
+                    },
+                    "accessibility": {
+                      "accessibilityData": {
+                        "label": "דונקי - אור בוטבול ועמרי הכהן. New content available."
+                      }
+                    },
+                    "entryData": {
+                      "guideEntryData": {
+                        "guideEntryId": "UCJRqEmllAd-L74JtQ9Zkqzg"
+                      }
+                    },
+                    "presentationStyle": "GUIDE_ENTRY_PRESENTATION_STYLE_NEW_CONTENT"
+                  }
+                },
+                {
+                  "guideEntryRenderer": {
+                    "navigationEndpoint": {
+                      "commandMetadata": {
+                        "webCommandMetadata": {
+                          "url": "/@techquickie",
+                          "webPageType": "WEB_PAGE_TYPE_CHANNEL",
+                          "rootVe": 3611,
+                          "apiUrl": "/youtubei/v1/browse"
+                        }
+                      },
+                      "browseEndpoint": {
+                        "browseId": "UC0vBXGSyV14uvJ4hECDOl0Q",
+                        "canonicalBaseUrl": "/@techquickie"
+                      }
+                    },
+                    "thumbnail": {
+                      "thumbnails": [
+                        {
+                          "url": "https://yt3.ggpht.com/qbmTjtDFUcc76O6RxBX-uIsLfJL1v3_KwwySH8QiunsvyGeJTvOE1R938iDAQ6eAdNycDVIg3A=s88-c-k-c0x00ffffff-no-rj"
+                        }
+                      ]
+                    },
+                    "badges": {
+                      "liveBroadcasting": false
+                    },
+                    "formattedTitle": {
+                      "simpleText": "Techquickie"
+                    },
+                    "accessibility": {
+                      "accessibilityData": {
+                        "label": "Techquickie. New content available."
+                      }
+                    },
+                    "entryData": {
+                      "guideEntryData": {
+                        "guideEntryId": "UC0vBXGSyV14uvJ4hECDOl0Q"
+                      }
+                    },
+                    "presentationStyle": "GUIDE_ENTRY_PRESENTATION_STYLE_NEW_CONTENT"
+                  }
+                },
+                {
+                  "guideEntryRenderer": {
+                    "navigationEndpoint": {
+                      "commandMetadata": {
+                        "webCommandMetadata": {
+                          "url": "/@mkbhd",
+                          "webPageType": "WEB_PAGE_TYPE_CHANNEL",
+                          "rootVe": 3611,
+                          "apiUrl": "/youtubei/v1/browse"
+                        }
+                      },
+                      "browseEndpoint": {
+                        "browseId": "UCBJycsmduvYEL83R_U4JriQ",
+                        "canonicalBaseUrl": "/@mkbhd"
+                      }
+                    },
+                    "thumbnail": {
+                      "thumbnails": [
+                        {
+                          "url": "https://yt3.ggpht.com/qu4TmIaYUlS41-dJ9gZ7DUR3nilvmB5_11i6OKSdvNnBNiyOusZP1bMN6ICnuxtjFBb6ioKgRQ=s88-c-k-c0x00ffffff-no-rj"
+                        }
+                      ]
+                    },
+                    "badges": {
+                      "liveBroadcasting": false
+                    },
+                    "formattedTitle": {
+                      "simpleText": "Marques Brownlee"
+                    },
+                    "accessibility": {
+                      "accessibilityData": {
+                        "label": "Marques Brownlee. New content available."
+                      }
+                    },
+                    "entryData": {
+                      "guideEntryData": {
+                        "guideEntryId": "UCBJycsmduvYEL83R_U4JriQ"
+                      }
+                    },
+                    "presentationStyle": "GUIDE_ENTRY_PRESENTATION_STYLE_NEW_CONTENT"
+                  }
+                },
+                {
+                  "guideEntryRenderer": {
+                    "navigationEndpoint": {
+                      "commandMetadata": {
+                        "webCommandMetadata": {
+                          "url": "/@ThePrimeTimeagen",
+                          "webPageType": "WEB_PAGE_TYPE_CHANNEL",
+                          "rootVe": 3611,
+                          "apiUrl": "/youtubei/v1/browse"
+                        }
+                      },
+                      "browseEndpoint": {
+                        "browseId": "UCUyeluBRhGPCW4rPe_UvBZQ",
+                        "canonicalBaseUrl": "/@ThePrimeTimeagen"
+                      }
+                    },
+                    "thumbnail": {
+                      "thumbnails": [
+                        {
+                          "url": "https://yt3.ggpht.com/Eu_xR4JfLlrruwj1lrmfDiOpe8GARBs8M0hgQ6NsGhQ0qC8S-po9HEHw1W21sPN2BHO6EHXrSwM=s88-c-k-c0x00ffffff-no-rj"
+                        }
+                      ]
+                    },
+                    "badges": {
+                      "liveBroadcasting": false
+                    },
+                    "formattedTitle": {
+                      "simpleText": "The PrimeTime"
+                    },
+                    "accessibility": {
+                      "accessibilityData": {
+                        "label": "The PrimeTime. New content available."
+                      }
+                    },
+                    "entryData": {
+                      "guideEntryData": {
+                        "guideEntryId": "UCUyeluBRhGPCW4rPe_UvBZQ"
+                      }
+                    },
+                    "presentationStyle": "GUIDE_ENTRY_PRESENTATION_STYLE_NEW_CONTENT"
+                  }
+                },
+                {
+                  "guideEntryRenderer": {
+                    "navigationEndpoint": {
+                      "commandMetadata": {
+                        "webCommandMetadata": {
+                          "url": "/@GamersNexus",
+                          "webPageType": "WEB_PAGE_TYPE_CHANNEL",
+                          "rootVe": 3611,
+                          "apiUrl": "/youtubei/v1/browse"
+                        }
+                      },
+                      "browseEndpoint": {
+                        "browseId": "UChIs72whgZI9w6d6FhwGGHA",
+                        "canonicalBaseUrl": "/@GamersNexus"
+                      }
+                    },
+                    "thumbnail": {
+                      "thumbnails": [
+                        {
+                          "url": "https://yt3.ggpht.com/ytc/AIdro_n50Rj8oqwUnusv4I6_DllKflZrSdSxmXhYvpHs0hOEj5o=s88-c-k-c0x00ffffff-no-rj"
+                        }
+                      ]
+                    },
+                    "badges": {
+                      "liveBroadcasting": false
+                    },
+                    "formattedTitle": {
+                      "simpleText": "Gamers Nexus"
+                    },
+                    "accessibility": {
+                      "accessibilityData": {
+                        "label": "Gamers Nexus. New content available."
+                      }
+                    },
+                    "entryData": {
+                      "guideEntryData": {
+                        "guideEntryId": "UChIs72whgZI9w6d6FhwGGHA"
+                      }
+                    },
+                    "presentationStyle": "GUIDE_ENTRY_PRESENTATION_STYLE_NEW_CONTENT"
+                  }
+                },
+                {
+                  "guideCollapsibleEntryRenderer": {
+                    "expanderItem": {
+                      "guideEntryRenderer": {
+                        "icon": {
+                          "iconType": "EXPAND_CAIRO"
+                        },
+                        "formattedTitle": {
+                          "simpleText": "Show more"
+                        },
+                        "accessibility": {
+                          "accessibilityData": {
+                            "label": "Show more"
+                          }
+                        }
+                      }
+                    },
+                    "expandableItems": [
+                      {
+                        "guideEntryRenderer": {
+                          "navigationEndpoint": {
+                            "commandMetadata": {
+                              "webCommandMetadata": {
+                                "url": "/@GameLinked",
+                                "webPageType": "WEB_PAGE_TYPE_CHANNEL",
+                                "rootVe": 3611,
+                                "apiUrl": "/youtubei/v1/browse"
+                              }
+                            },
+                            "browseEndpoint": {
+                              "browseId": "UCHDxYLv8iovIbhrfl16CNyg",
+                              "canonicalBaseUrl": "/@GameLinked"
+                            }
+                          },
+                          "thumbnail": {
+                            "thumbnails": [
+                              {
+                                "url": "https://yt3.ggpht.com/vm9YrWAWODmsweaAiS6wRQW8uvLiayC201sDJ7n_eAu4j_wKHhpc_Phi29Rohgxw_nHM5MyNxW8=s88-c-k-c0x00ffffff-no-rj"
+                              }
+                            ]
+                          },
+                          "badges": {
+                            "liveBroadcasting": false
+                          },
+                          "formattedTitle": {
+                            "simpleText": "GameLinked"
+                          },
+                          "accessibility": {
+                            "accessibilityData": {
+                              "label": "GameLinked. New content available."
+                            }
+                          },
+                          "entryData": {
+                            "guideEntryData": {
+                              "guideEntryId": "UCHDxYLv8iovIbhrfl16CNyg"
+                            }
+                          },
+                          "presentationStyle": "GUIDE_ENTRY_PRESENTATION_STYLE_NEW_CONTENT"
+                        }
+                      },
+                      {
+                        "guideEntryRenderer": {
+                          "navigationEndpoint": {
+                            "commandMetadata": {
+                              "webCommandMetadata": {
+                                "url": "/@VeritasiumFR",
+                                "webPageType": "WEB_PAGE_TYPE_CHANNEL",
+                                "rootVe": 3611,
+                                "apiUrl": "/youtubei/v1/browse"
+                              }
+                            },
+                            "browseEndpoint": {
+                              "browseId": "UCin0m13qWv3-051xlWlHamA",
+                              "canonicalBaseUrl": "/@VeritasiumFR"
+                            }
+                          },
+                          "thumbnail": {
+                            "thumbnails": [
+                              {
+                                "url": "https://yt3.ggpht.com/Iv9K2cSrt5_ey6nPVcQFzoBmDWd7RJxN-VpJ1LBRDRqrQuvR60FTtIwlXoH7BZbQ4Gtr14n5=s88-c-k-c0x00ffffff-no-rj"
+                              }
+                            ]
+                          },
+                          "badges": {
+                            "liveBroadcasting": false
+                          },
+                          "formattedTitle": {
+                            "simpleText": "Veritasium en Français"
+                          },
+                          "accessibility": {
+                            "accessibilityData": {
+                              "label": "Veritasium en Français. New content available."
+                            }
+                          },
+                          "entryData": {
+                            "guideEntryData": {
+                              "guideEntryId": "UCin0m13qWv3-051xlWlHamA"
+                            }
+                          },
+                          "presentationStyle": "GUIDE_ENTRY_PRESENTATION_STYLE_NEW_CONTENT"
+                        }
+                      },
+                      {
+                        "guideEntryRenderer": {
+                          "navigationEndpoint": {
+                            "commandMetadata": {
+                              "webCommandMetadata": {
+                                "url": "/@macaddress",
+                                "webPageType": "WEB_PAGE_TYPE_CHANNEL",
+                                "rootVe": 3611,
+                                "apiUrl": "/youtubei/v1/browse"
+                              }
+                            },
+                            "browseEndpoint": {
+                              "browseId": "UC0KfjyvabuE2J-RBC6ko2Lw",
+                              "canonicalBaseUrl": "/@macaddress"
+                            }
+                          },
+                          "thumbnail": {
+                            "thumbnails": [
+                              {
+                                "url": "https://yt3.ggpht.com/ytc/AIdro_n-Dhp4eRszM-UdiMHuFFlOUr_y97cOruSf-MZHtmYlJQ=s88-c-k-c0x00ffffff-no-rj"
+                              }
+                            ]
+                          },
+                          "badges": {
+                            "liveBroadcasting": false
+                          },
+                          "formattedTitle": {
+                            "simpleText": "Mac Address"
+                          },
+                          "accessibility": {
+                            "accessibilityData": {
+                              "label": "Mac Address"
+                            }
+                          },
+                          "entryData": {
+                            "guideEntryData": {
+                              "guideEntryId": "UC0KfjyvabuE2J-RBC6ko2Lw"
+                            }
+                          },
+                          "presentationStyle": "GUIDE_ENTRY_PRESENTATION_STYLE_NONE"
+                        }
+                      },
+                      {
+                        "guideEntryRenderer": {
+                          "navigationEndpoint": {
+                            "commandMetadata": {
+                              "webCommandMetadata": {
+                                "url": "/@Dave2D",
+                                "webPageType": "WEB_PAGE_TYPE_CHANNEL",
+                                "rootVe": 3611,
+                                "apiUrl": "/youtubei/v1/browse"
+                              }
+                            },
+                            "browseEndpoint": {
+                              "browseId": "UCVYamHliCI9rw1tHR1xbkfw",
+                              "canonicalBaseUrl": "/@Dave2D"
+                            }
+                          },
+                          "thumbnail": {
+                            "thumbnails": [
+                              {
+                                "url": "https://yt3.ggpht.com/ytc/AIdro_lltZkOAE5XVIlI8U5QVXmdASgYyJiJps-LkO-uQnTwLMQ=s88-c-k-c0x00ffffff-no-rj"
+                              }
+                            ]
+                          },
+                          "badges": {
+                            "liveBroadcasting": false
+                          },
+                          "formattedTitle": {
+                            "simpleText": "Dave2D"
+                          },
+                          "accessibility": {
+                            "accessibilityData": {
+                              "label": "Dave2D"
+                            }
+                          },
+                          "entryData": {
+                            "guideEntryData": {
+                              "guideEntryId": "UCVYamHliCI9rw1tHR1xbkfw"
+                            }
+                          },
+                          "presentationStyle": "GUIDE_ENTRY_PRESENTATION_STYLE_NONE"
+                        }
+                      },
+                      {
+                        "guideEntryRenderer": {
+                          "navigationEndpoint": {
+                            "commandMetadata": {
+                              "webCommandMetadata": {
+                                "url": "/@samellis",
+                                "webPageType": "WEB_PAGE_TYPE_CHANNEL",
+                                "rootVe": 3611,
+                                "apiUrl": "/youtubei/v1/browse"
+                              }
+                            },
+                            "browseEndpoint": {
+                              "browseId": "UC7KbIaEOuY7H2j-cvhJ3mYA",
+                              "canonicalBaseUrl": "/@samellis"
+                            }
+                          },
+                          "thumbnail": {
+                            "thumbnails": [
+                              {
+                                "url": "https://yt3.ggpht.com/KjLcvArSh1-d2kksXff5GkEpX4SaBWeZaCBQmGZRO27sGPr4PFu3sC3nbHvCctT02u3r98QaF1Q=s88-c-k-c0x00ffffff-no-rj"
+                              }
+                            ]
+                          },
+                          "badges": {
+                            "liveBroadcasting": false
+                          },
+                          "formattedTitle": {
+                            "simpleText": "Sam Ellis"
+                          },
+                          "accessibility": {
+                            "accessibilityData": {
+                              "label": "Sam Ellis"
+                            }
+                          },
+                          "entryData": {
+                            "guideEntryData": {
+                              "guideEntryId": "UC7KbIaEOuY7H2j-cvhJ3mYA"
+                            }
+                          },
+                          "presentationStyle": "GUIDE_ENTRY_PRESENTATION_STYLE_NONE"
+                        }
+                      }
+                    ],
+                    "collapserItem": {
+                      "guideEntryRenderer": {
+                        "icon": {
+                          "iconType": "COLLAPSE_CAIRO"
+                        },
+                        "formattedTitle": {
+                          "simpleText": "Show less"
+                        },
+                        "accessibility": {
+                          "accessibilityData": {
+                            "label": "Show less"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              ],
+              "expanderIcon": {
+                "iconType": "EXPAND"
+              },
+              "collapserIcon": {
+                "iconType": "COLLAPSE"
+              },
+              "handlerDatas": [
+                "GUIDE_ACTION_ADD_TO_SUBSCRIPTIONS",
+                "GUIDE_ACTION_REMOVE_FROM_SUBSCRIPTIONS"
+              ],
+              "isCollapsed": false
+            }
+          },
+          {
+            "guideCollapsibleSectionEntryRenderer": {
+              "headerEntry": {
+                "guideEntryRenderer": {
+                  "icon": {
+                    "iconType": "MORE_HORIZ"
+                  },
+                  "formattedTitle": {
+                    "simpleText": "More"
+                  },
+                  "accessibility": {
+                    "accessibilityData": {
+                      "label": "More"
+                    }
+                  },
+                  "isPrimary": true
+                }
+              },
+              "expanderIcon": {
+                "iconType": "EXPAND"
+              },
+              "collapserIcon": {
+                "iconType": "COLLAPSE"
+              },
+              "sectionItems": [
+                {
+                  "guideEntryRenderer": {
+                    "navigationEndpoint": {
+                      "commandMetadata": {
+                        "webCommandMetadata": {
+                          "url": "/premium",
+                          "webPageType": "WEB_PAGE_TYPE_BROWSE",
+                          "rootVe": 93498,
+                          "apiUrl": "/youtubei/v1/browse"
+                        }
+                      },
+                      "browseEndpoint": {
+                        "browseId": "SPunlimited"
+                      }
+                    },
+                    "icon": {
+                      "iconType": "YOUTUBE_ROUND"
+                    },
+                    "formattedTitle": {
+                      "simpleText": "YouTube Premium"
+                    },
+                    "accessibility": {
+                      "accessibilityData": {
+                        "label": "YouTube Premium"
+                      }
+                    }
+                  }
+                },
+                {
+                  "guideEntryRenderer": {
+                    "navigationEndpoint": {
+                      "commandMetadata": {
+                        "webCommandMetadata": {
+                          "url": "https://music.youtube.com/",
+                          "webPageType": "WEB_PAGE_TYPE_UNKNOWN",
+                          "rootVe": 83769
+                        }
+                      },
+                      "urlEndpoint": {
+                        "url": "https://music.youtube.com",
+                        "target": "TARGET_NEW_WINDOW"
+                      }
+                    },
+                    "icon": {
+                      "iconType": "YOUTUBE_MUSIC"
+                    },
+                    "formattedTitle": {
+                      "simpleText": "YouTube Music"
+                    },
+                    "accessibility": {
+                      "accessibilityData": {
+                        "label": "YouTube Music"
+                      }
+                    }
+                  }
+                },
+                {
+                  "guideEntryRenderer": {
+                    "navigationEndpoint": {
+                      "commandMetadata": {
+                        "webCommandMetadata": {
+                          "url": "https://www.youtubekids.com/?source=youtube_web",
+                          "webPageType": "WEB_PAGE_TYPE_UNKNOWN",
+                          "rootVe": 83769
+                        }
+                      },
+                      "urlEndpoint": {
+                        "url": "https://www.youtubekids.com?source=youtube_web",
+                        "target": "TARGET_NEW_WINDOW"
+                      }
+                    },
+                    "icon": {
+                      "iconType": "YOUTUBE_KIDS_ROUND"
+                    },
+                    "formattedTitle": {
+                      "simpleText": "YouTube Kids"
+                    },
+                    "accessibility": {
+                      "accessibilityData": {
+                        "label": "YouTube Kids"
+                      }
+                    }
+                  }
+                },
+                {
+                  "guideEntryRenderer": {
+                    "navigationEndpoint": {
+                      "commandMetadata": {
+                        "webCommandMetadata": {
+                          "url": "/labs",
+                          "webPageType": "WEB_PAGE_TYPE_BROWSE",
+                          "rootVe": 6827,
+                          "apiUrl": "/youtubei/v1/browse"
+                        }
+                      },
+                      "browseEndpoint": {
+                        "browseId": "SPyoutube_labs"
+                      }
+                    },
+                    "icon": {
+                      "iconType": "YOUTUBE_LABS_RED_LOGO"
+                    },
+                    "formattedTitle": {
+                      "simpleText": "YouTube Labs"
+                    },
+                    "accessibility": {
+                      "accessibilityData": {
+                        "label": "YouTube Labs"
+                      }
+                    }
+                  }
+                },
+                {
+                  "guideEntryRenderer": {
+                    "navigationEndpoint": {
+                      "commandMetadata": {
+                        "webCommandMetadata": {
+                          "url": "/channel/UC-9-kyTW8ZkZNDHQJ6FgpwQ",
+                          "webPageType": "WEB_PAGE_TYPE_CHANNEL",
+                          "rootVe": 3611,
+                          "apiUrl": "/youtubei/v1/browse"
+                        }
+                      },
+                      "browseEndpoint": {
+                        "browseId": "UC-9-kyTW8ZkZNDHQJ6FgpwQ"
+                      }
+                    },
+                    "icon": {
+                      "iconType": "MUSIC_CAIRO"
+                    },
+                    "formattedTitle": {
+                      "simpleText": "Music"
+                    },
+                    "accessibility": {
+                      "accessibilityData": {
+                        "label": "Music"
+                      }
+                    }
+                  }
+                },
+                {
+                  "guideEntryRenderer": {
+                    "navigationEndpoint": {
+                      "commandMetadata": {
+                        "webCommandMetadata": {
+                          "url": "/gaming",
+                          "webPageType": "WEB_PAGE_TYPE_CHANNEL",
+                          "rootVe": 3611,
+                          "apiUrl": "/youtubei/v1/browse"
+                        }
+                      },
+                      "browseEndpoint": {
+                        "browseId": "UCOpNcN46UbXVtpKMrmU4Abg"
+                      }
+                    },
+                    "icon": {
+                      "iconType": "GAMING_LOGO_CAIRO"
+                    },
+                    "formattedTitle": {
+                      "simpleText": "Gaming"
+                    },
+                    "accessibility": {
+                      "accessibilityData": {
+                        "label": "Gaming"
+                      }
+                    }
+                  }
+                },
+                {
+                  "guideEntryRenderer": {
+                    "navigationEndpoint": {
+                      "commandMetadata": {
+                        "webCommandMetadata": {
+                          "url": "/podcasts",
+                          "webPageType": "WEB_PAGE_TYPE_BROWSE",
+                          "rootVe": 6827,
+                          "apiUrl": "/youtubei/v1/browse"
+                        }
+                      },
+                      "browseEndpoint": {
+                        "browseId": "FEpodcasts_destination",
+                        "params": "qgcCCAE%3D"
+                      }
+                    },
+                    "icon": {
+                      "iconType": "BROADCAST_CAIRO"
+                    },
+                    "formattedTitle": {
+                      "simpleText": "Podcasts"
+                    },
+                    "accessibility": {
+                      "accessibilityData": {
+                        "label": "Podcasts"
+                      }
+                    }
+                  }
+                },
+                {
+                  "guideEntryRenderer": {
+                    "navigationEndpoint": {
+                      "commandMetadata": {
+                        "webCommandMetadata": {
+                          "url": "/playables",
+                          "webPageType": "WEB_PAGE_TYPE_BROWSE",
+                          "rootVe": 204572,
+                          "apiUrl": "/youtubei/v1/browse"
+                        }
+                      },
+                      "browseEndpoint": {
+                        "browseId": "FEmini_app_destination"
+                      }
+                    },
+                    "icon": {
+                      "iconType": "PLAYABLES_LOGO_CAIRO"
+                    },
+                    "formattedTitle": {
+                      "simpleText": "Playables"
+                    },
+                    "accessibility": {
+                      "accessibilityData": {
+                        "label": "Playables"
+                      }
+                    }
+                  }
+                },
+                {
+                  "guideEntryRenderer": {
+                    "navigationEndpoint": {
+                      "commandMetadata": {
+                        "webCommandMetadata": {
+                          "url": "/channel_memberships",
+                          "webPageType": "WEB_PAGE_TYPE_BROWSE",
+                          "rootVe": 6827,
+                          "apiUrl": "/youtubei/v1/browse"
+                        }
+                      },
+                      "browseEndpoint": {
+                        "browseId": "FEchannel_memberships"
+                      }
+                    },
+                    "icon": {
+                      "iconType": "SPONSORSHIP_STAR"
+                    },
+                    "formattedTitle": {
+                      "simpleText": "Memberships"
+                    },
+                    "accessibility": {
+                      "accessibilityData": {
+                        "label": "Memberships"
+                      }
+                    },
+                    "ytIcon": "YTICON_OUTLINE_STAR_CIRCLE_S24"
+                  }
+                }
+              ],
+              "isCollapsed": true
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

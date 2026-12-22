@@ -10,6 +10,7 @@ import {
 } from "#subscription-lists/guide/data/semi-guide-entries";
 import {
   isSubscriptionsHeaderItem,
+  readSubscriptionsGroup,
   readSubscriptionsSection
 } from "#subscription-lists/guide/data/subscriptions-section";
 import { z } from "@/lib/zod";
@@ -111,7 +112,8 @@ function takePinnedItems({ items, pinnedChannelIds }: { items: unknown[]; pinned
   };
 }
 
-function placeSemiEntries({ items, entries, pinnedChannelIds }: GuidePatch) {
+/** Ours first, then YouTube's own pinned entries - right after the Subscriptions header when the list holds it */
+function placeAfterHeader({ items, entries, pinnedChannelIds }: GuidePatch) {
   const { rest, pinned } = takePinnedItems({
     items: items.filter(item => !isSemiGuideEntryItem(item)),
     pinnedChannelIds
@@ -119,6 +121,31 @@ function placeSemiEntries({ items, entries, pinnedChannelIds }: GuidePatch) {
   const iHeader = rest.findIndex(isSubscriptionsHeaderItem);
   const iInsert = iHeader === -1 ? 0 : iHeader + 1;
   return [...rest.slice(0, iInsert), ...entries, ...pinned, ...rest.slice(iInsert)];
+}
+
+/** Into the Subscriptions header's own channels when it holds them, else beside the header in the section */
+function placeSemiEntries({ items, entries, pinnedChannelIds }: GuidePatch) {
+  const ownItems = items.filter(item => !isSemiGuideEntryItem(item));
+  const iGroup = ownItems.findIndex(item => readSubscriptionsGroup(item) !== null);
+  const group = readSubscriptionsGroup(ownItems[iGroup]);
+  if (!group) {
+    return placeAfterHeader({
+      items: ownItems,
+      entries,
+      pinnedChannelIds
+    });
+  }
+
+  return ownItems.with(
+    iGroup,
+    group.withItems(
+      placeAfterHeader({
+        items: group.items,
+        entries,
+        pinnedChannelIds
+      })
+    )
+  );
 }
 
 function withEntriesInSubscriptionsSection({

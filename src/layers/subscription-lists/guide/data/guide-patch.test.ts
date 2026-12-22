@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { buildSemiGuideEntry } from "#subscription-lists/guide/data/semi-guide-entries";
+import collapsibleGuide from "#subscription-lists/guide/fixtures/guide-collapsible-subscriptions.json";
 import {
   cloneItems,
   ENTRIES,
@@ -234,6 +235,70 @@ describe("patchGuideResponse", () => {
     expect(
       patchGuideResponse({
         response: null,
+        entries: ENTRIES
+      })
+    ).toBeNull();
+  });
+});
+
+describe("patchGuideItems - Subscriptions as a collapsible group (real guide response)", () => {
+  const GROUP_PATH_INDEX = 3;
+  const PINNED_CHANNEL_ID = "UCHDxYLv8iovIbhrfl16CNyg";
+  const groupSchema = z.array(
+    z.looseObject({
+      [SECTION_KEY]: z.looseObject({
+        items: z.array(z.unknown())
+      })
+    })
+  );
+  const groupItemSchema = z.looseObject({
+    guideCollapsibleSectionEntryRenderer: z.looseObject({
+      sectionItems: z.array(z.unknown())
+    })
+  });
+
+  function readGroupTitles(items: unknown[] | null) {
+    const [main] = groupSchema.parse(items);
+    const group = groupItemSchema.parse(main?.[SECTION_KEY].items[GROUP_PATH_INDEX]);
+    return group.guideCollapsibleSectionEntryRenderer.sectionItems.map(
+      item => JSON.stringify(item).match(/"formattedTitle":\{"simpleText":"([^"]+)"/)?.[1]
+    );
+  }
+
+  it("puts semi-subscriptions first inside the group, not after it", () => {
+    const patched = patchGuideItems({
+      items: cloneItems(collapsibleGuide),
+      entries: ENTRIES
+    });
+
+    expect(readGroupTitles(patched).slice(0, 3)).toEqual(["MrBeast", "YouTube", "ShortCircuit"]);
+    expect(groupSchema.parse(patched)[0]?.[SECTION_KEY].items).toHaveLength(
+      groupSchema.parse(collapsibleGuide.items)[0]?.[SECTION_KEY].items.length ?? 0
+    );
+  });
+
+  it('brings YouTube\'s own entry up from "Show more" to the top of the group', () => {
+    const patched = patchGuideItems({
+      items: cloneItems(collapsibleGuide),
+      entries: [],
+      pinnedChannelIds: new Set([PINNED_CHANNEL_ID])
+    });
+
+    expect(readGroupTitles(patched)[0]).toBe("GameLinked");
+    expect(JSON.stringify(patched).split(PINNED_CHANNEL_ID)).toHaveLength(
+      JSON.stringify(collapsibleGuide).split(PINNED_CHANNEL_ID).length
+    );
+  });
+
+  it("returns null once the entries are in place", () => {
+    const patched = patchGuideItems({
+      items: cloneItems(collapsibleGuide),
+      entries: ENTRIES
+    });
+
+    expect(
+      patchGuideItems({
+        items: z.array(z.unknown()).parse(patched),
         entries: ENTRIES
       })
     ).toBeNull();

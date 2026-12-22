@@ -31,8 +31,36 @@ const subscriptionsHeaderItemSchema = z.looseObject({
   })
 });
 
+/** The Subscriptions header entry that holds the channels itself, in its own `sectionItems`, collapsible as a group */
+const subscriptionsGroupItemSchema = z.looseObject({
+  guideCollapsibleSectionEntryRenderer: z.looseObject({
+    headerEntry: guideEntryWithIdSchema(z.literal(SUBSCRIPTIONS_HEADER_ENTRY_ID)),
+    sectionItems: z.array(z.unknown())
+  })
+});
+
 export function isSubscriptionsHeaderItem(item: unknown) {
   return subscriptionsHeaderItemSchema.safeParse(item).success;
+}
+
+/** The Subscriptions header entry that lists the channels under itself, and a copy of it with other channels */
+export function readSubscriptionsGroup(item: unknown) {
+  const parsed = subscriptionsGroupItemSchema.safeParse(item);
+  if (!parsed.success) {
+    return null;
+  }
+
+  const group = parsed.data.guideCollapsibleSectionEntryRenderer;
+  return {
+    items: group.sectionItems,
+    withItems: (sectionItems: unknown[]) => ({
+      ...parsed.data,
+      guideCollapsibleSectionEntryRenderer: {
+        ...group,
+        sectionItems
+      }
+    })
+  };
 }
 
 /** The section YouTube itself adds new subscriptions to: the dedicated renderer, or any section that handles it */
