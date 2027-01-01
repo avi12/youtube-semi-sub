@@ -10,9 +10,9 @@ import { createSubscribedHideCheck } from "@/lib/filter/title-filter";
 import type { PageState } from "@/lib/messaging/page-messaging";
 import { isUploadsTabDetailFiltered } from "@/lib/schemas/semi-subscription";
 
-let previousHideSettingsKey: string | null = null;
-/** What hides videos changed since the feed last caught up with it */
-let isHideSettingsChanged = false;
+/** What hides videos now, and when the feed last caught up with it - the first page state counts as caught up */
+let currentHideSettingsKey: string | null = null;
+let caughtUpHideSettingsKey: string | null = null;
 
 /** Everything that decides what is hidden, besides the uploads and verdicts: the switch, each mode, each hide filter */
 function readHideSettingsKey({ isExtensionEnabled, subscriptions }: PageState) {
@@ -29,16 +29,14 @@ function readHideSettingsKey({ isExtensionEnabled, subscriptions }: PageState) {
 
 /** Follows every page state for a hide filter edited, a mode switched or the extension switched */
 export function trackHideSettings(state: PageState) {
-  const key = readHideSettingsKey(state);
-  const isChanged = previousHideSettingsKey !== null && key !== previousHideSettingsKey;
-  previousHideSettingsKey = key;
-  isHideSettingsChanged ||= isChanged;
+  currentHideSettingsKey = readHideSettingsKey(state);
+  caughtUpHideSettingsKey ??= currentHideSettingsKey;
 }
 
 /** Whether what hides videos changed since the last call - a YouTube Auto Feed has to refetch to show it */
 export function takeHideSettingsChange() {
-  const isChanged = isHideSettingsChanged;
-  isHideSettingsChanged = false;
+  const isChanged = currentHideSettingsKey !== caughtUpHideSettingsKey;
+  caughtUpHideSettingsKey = currentHideSettingsKey;
   return isChanged;
 }
 

@@ -347,4 +347,18 @@ describe("hiding in the live feed", () => {
     );
     expect(session.takeHideSettingsChange()).toBe(true);
   });
+
+  it("has nothing to catch up with once a switch was undone", () => {
+    const enabled = pageState({
+      isSubscribed: true,
+      followedUploads: []
+    });
+    session.trackHideSettings(enabled);
+    session.trackHideSettings({
+      ...enabled,
+      isExtensionEnabled: false
+    });
+    session.trackHideSettings(enabled);
+    expect(session.takeHideSettingsChange()).toBe(false);
+  });
 });
