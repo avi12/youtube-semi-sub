@@ -2,11 +2,9 @@ import { startChannelsPageList } from "#subscription-lists/channels-page/channel
 import { startGuideEntries } from "#subscription-lists/guide/guide";
 import { installGuideResponseHook } from "#subscription-lists/guide/guide-response-hook";
 import { startMobileLists } from "#subscription-lists/mobile/mobile-lists";
-import { onPageState } from "@/lib/page/page-state";
 import { getYouTubeSite, YouTubeSite } from "@/lib/youtube/site";
 
-import { listsView } from "./lists-view.svelte";
-import { listSemiSubscriptions } from "./semi-channels";
+import { startListsView } from "./lists-view.svelte";
 
 /** MAIN world, document_start: patch guide responses before YouTube reads them (m.youtube.com has no guide) */
 export function installSubscriptionListsHook() {
@@ -18,10 +16,7 @@ export function installSubscriptionListsHook() {
 
 /** MAIN world, document_start: keep semi-subscribed channels listed in the sidebar and on /feed/channels */
 export function startSubscriptionLists() {
-  onPageState(state => {
-    listsView.subscriptions = listSemiSubscriptions(state);
-    listsView.isAiEnabled = state.isAiEnabled;
-  });
+  startListsView();
 
   const isDesktop = getYouTubeSite() === YouTubeSite.DESKTOP;
   if (!isDesktop) {

@@ -1,13 +1,7 @@
 import { applySubscriptionSnapshot } from "#channel-button";
 import { patchGuideResponse } from "#subscription-lists/guide/data/guide-patch";
-import { buildSemiGuideEntry } from "#subscription-lists/guide/data/semi-guide-entries";
 import { readGuideSubscriptions } from "#subscription-lists/guide/data/subscriptions-section";
-import {
-  listFilteredSubscribedChannelIds,
-  listFollowedSubscriptions,
-  listSemiSubscriptions
-} from "#subscription-lists/semi-channels";
-import { getPageState } from "@/lib/page/page-state";
+import { readGuidePlacements } from "#subscription-lists/guide/guide-placements";
 import { parseJson } from "@/lib/utils/json";
 import { captureResponseReaders } from "@/lib/youtube/page/response-readers";
 import { InnerTubePath, isYouTubeUrlAt } from "@/lib/youtube/site";
@@ -21,14 +15,6 @@ function isGuideResponse(response: Response) {
     url: response.url,
     pathname: InnerTubePath.GUIDE
   });
-}
-
-function readGuidePlacements() {
-  const subscriptions = listSemiSubscriptions(getPageState());
-  return {
-    entries: listFollowedSubscriptions(subscriptions).map(buildSemiGuideEntry),
-    pinnedChannelIds: listFilteredSubscribedChannelIds(subscriptions)
-  };
 }
 
 /** A body that fails to patch is handed on exactly as YouTube sent it */
