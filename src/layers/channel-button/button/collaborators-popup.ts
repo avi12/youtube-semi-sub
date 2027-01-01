@@ -31,6 +31,7 @@ const DIALOG_SELECTOR = "tp-yt-paper-dialog";
 const ROW_SELECTOR = "yt-list-item-view-model";
 const ROW_BUTTON_SELECTOR = "button";
 const OPEN_POPUP_ACTION = "yt-open-popup-action";
+const OVERLAY_OPENED_EVENT = "iron-overlay-opened";
 const OVERLAY_CLOSED_EVENT = "iron-overlay-closed";
 const YT_ACTION_EVENT = "yt-action";
 const POPUP_TYPE_DIALOG = "DIALOG";
@@ -90,15 +91,31 @@ function closeDialog(elDialog: Element) {
   }
 }
 
+function isDialog(target: EventTarget | null) {
+  return isElement(target) && target.matches(DIALOG_SELECTOR);
+}
+
 /** Our buttons carry no command of their own: a press is told apart by its row and its accessible name */
 function listenForPick(choices: CollaboratorChoice[]) {
   stopListeningForPick?.();
+  let elOpenedDialog: EventTarget | null = null;
+  const stopListeningForOpen = on(
+    document,
+    OVERLAY_OPENED_EVENT,
+    event => {
+      if (isDialog(event.target)) {
+        elOpenedDialog = event.target;
+      }
+    },
+    { capture: true }
+  );
   const stopListeningForClose = on(
     document,
     OVERLAY_CLOSED_EVENT,
     event => {
-      const isCollaboratorsDialog = isElement(event.target) && event.target.matches(DIALOG_SELECTOR);
-      if (!isCollaboratorsDialog) {
+      // An earlier popup's close event comes after its closing animation, when this one may be on its way already
+      const isThisPopup = elOpenedDialog !== null && event.target === elOpenedDialog;
+      if (!isThisPopup) {
         return;
       }
 
@@ -109,6 +126,7 @@ function listenForPick(choices: CollaboratorChoice[]) {
     { capture: true }
   );
   function stopListening() {
+    stopListeningForOpen();
     stopListeningForClick();
     stopListeningForClose();
   }
