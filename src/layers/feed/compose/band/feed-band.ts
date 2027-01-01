@@ -76,13 +76,16 @@ function readBandTimes({ band, now }: { band: readonly FeedItemSlot[]; now: numb
  * Whether an upload is recent enough for the loaded page: no older than its oldest band item - an older one is left
  * for later pages - or, when no item's time can be read (non-English UI), from the last 24 hours
  */
-function createLoadedSpanCheck({ times, now }: { times: ReturnType<typeof parseFirstRelativeTime>[]; now: number }) {
-  const knownTimes = times.filter(time => time !== null);
-  const isTimeKnown = knownTimes.length > 0;
-  const oldestTime = Math.min(...knownTimes.map(time => time.earliestTime));
+function createLoadedSpanCheck({ loadedSince, now }: { loadedSince: number | null; now: number }) {
   return function isWithinLoadedSpan(video: FeedVideo) {
-    return isTimeKnown ? video.publishedAt >= oldestTime : now - video.publishedAt <= UNKNOWN_TIME_MAX_AGE_MS;
+    return loadedSince === null ? now - video.publishedAt <= UNKNOWN_TIME_MAX_AGE_MS : video.publishedAt >= loadedSince;
   };
+}
+
+/** When the oldest band item may have been published at the earliest; null when no item's time can be read */
+function readOldestTime(times: ReturnType<typeof parseFirstRelativeTime>[]) {
+  const knownTimes = times.filter(time => time !== null).map(time => time.earliestTime);
+  return knownTimes.length > 0 ? Math.min(...knownTimes) : null;
 }
 
 /**
@@ -93,20 +96,24 @@ function createLoadedSpanCheck({ times, now }: { times: ReturnType<typeof parseF
  * A relative time is only an hour wide, so the same video would land left or right of its neighbours as the feed is
  * fetched again: once placed, a video stays next to the feed item it was first placed beside (`anchors`) - behind
  * the item before it, or at the band's start ahead of the item after it, so newer videos arriving above push it along
- * with its neighbours - as long as that item is still there. `placements` reports where each inserted video went
+ * with its neighbours - as long as that item is still there. `placements` reports where each inserted video went.
+ * `loadedSince` is how far back the page reached before an earlier change took items out of it; the plan's own says how
+ * far back it reaches now
  */
 export function planFeedBand({
   contents,
   videos,
   now,
   removedVideoIds,
-  anchors = new Map()
+  anchors = new Map(),
+  loadedSince: previouslyLoadedSince = null
 }: {
   contents: readonly unknown[];
   videos: readonly FeedVideo[];
   now: number;
   removedVideoIds: ReadonlySet<string>;
   anchors?: ReadonlyMap<string, PlacementAnchor>;
+  loadedSince?: number | null;
 }) {
   const runs = findInlineRuns(contents);
   const fullBand = extractBand({
@@ -120,11 +127,16 @@ export function planFeedBand({
     now
   });
   // The span YouTube loaded, so taking items out never narrows what may be inserted
-  const isWithinLoadedSpan = createLoadedSpanCheck({
-    times: readBandTimes({
+  const oldestTime = readOldestTime(
+    readBandTimes({
       band: fullBand,
       now
-    }),
+    })
+  );
+  const loadedSince =
+    oldestTime === null ? previouslyLoadedSince : Math.min(oldestTime, previouslyLoadedSince ?? oldestTime);
+  const isWithinLoadedSpan = createLoadedSpanCheck({
+    loadedSince,
     now
   });
   if (runs.length === 0) {
@@ -135,6 +147,7 @@ export function planFeedBand({
       placements: new Map<string, PlacementAnchor>(),
       removedIds,
       isChanged: false,
+      loadedSince,
       isWithinLoadedSpan
     };
   }
@@ -207,6 +220,7 @@ export function planFeedBand({
     insertedVideos,
     removedIds,
     isChanged: insertedVideos.length > 0 || removedIds.length > 0,
+    loadedSince,
     isWithinLoadedSpan
   };
 }

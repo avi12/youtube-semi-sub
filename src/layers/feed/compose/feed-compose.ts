@@ -14,13 +14,21 @@ import type { ShortsLockup } from "@/lib/youtube/schemas/renderers";
  * Where the semi-subscribed `videos` go - regular videos into the Latest band, Shorts into the feed's Shorts shelf when
  * it has one - and which of `removedVideoIds` leave the band and every shelf
  */
-export function planFeed({ contents, videos, now, removedVideoIds, anchors }: Parameters<typeof planFeedBand>[0]) {
+export function planFeed({
+  contents,
+  videos,
+  now,
+  removedVideoIds,
+  anchors,
+  loadedSince
+}: Parameters<typeof planFeedBand>[0]) {
   const band = planFeedBand({
     contents,
     videos,
     now,
     removedVideoIds,
-    anchors
+    anchors,
+    loadedSince
   });
   const shelf = planShortsShelf({
     contents,
@@ -79,6 +87,7 @@ export function composeFeedContents({
   subscriptions,
   removedVideoIds,
   anchors,
+  loadedSince,
   now,
   locale,
   findNative,
@@ -98,7 +107,8 @@ export function composeFeedContents({
     videos,
     now,
     removedVideoIds,
-    anchors
+    anchors,
+    loadedSince
   });
   if (!plan.isChanged) {
     return null;
@@ -173,6 +183,7 @@ export function composeFeedContents({
           band: band.items
         })
       : [...withShelf],
+    loadedSince: plan.band.loadedSince,
     insertedIds,
     removedIds
   };
