@@ -85,6 +85,27 @@ describe("isYouTubeAutoFeedActive", () => {
     expect(callback).toHaveBeenCalledTimes(2);
   });
 
+  it("ignores a startup reply overheard after a push newer than its request", () => {
+    ytaf.watchYouTubeAutoFeedSwitch(() => {});
+    pushSettings(false);
+    dispatch({
+      eventName: RESPONSE_EVENT,
+      detail: {
+        namespace: "ytaf-settings",
+        message: {
+          type: "getSettings",
+          timestamp: 0
+        },
+        response: {
+          res: {
+            isExtensionEnabled: true
+          }
+        }
+      }
+    });
+    expect(ytaf.isYouTubeAutoFeedActive()).toBe(false);
+  });
+
   it("ignores every other messenger's traffic", () => {
     const callback = vi.fn();
     ytaf.watchYouTubeAutoFeedSwitch(callback);

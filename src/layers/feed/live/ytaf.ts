@@ -50,10 +50,14 @@ const ytafSettingsSchema = z.looseObject({
   isExtensionEnabled: z.boolean()
 });
 
+/** When the messenger sent the request (`Date.now()`); a reply repeats its request's */
+const messageTimestampSchema = z.number().catch(0);
+
 const settingsPushSchema = z.looseObject({
   namespace: z.literal(YTAF_SETTINGS_NAMESPACE),
   message: z.looseObject({
     type: z.literal(YtafSettingsMessage.SETTINGS_CHANGED),
+    timestamp: messageTimestampSchema,
     data: ytafSettingsSchema
   })
 });
@@ -61,7 +65,8 @@ const settingsPushSchema = z.looseObject({
 const settingsReplySchema = z.looseObject({
   namespace: z.literal(YTAF_SETTINGS_NAMESPACE),
   message: z.looseObject({
-    type: z.literal(YtafSettingsMessage.GET_SETTINGS)
+    type: z.literal(YtafSettingsMessage.GET_SETTINGS),
+    timestamp: messageTimestampSchema
   }),
   response: z.looseObject({
     res: ytafSettingsSchema
@@ -70,6 +75,7 @@ const settingsReplySchema = z.looseObject({
 
 /** ytaf's default until its settings are overheard - and for a ytaf too old to send them */
 let isYtafEnabled = true;
+let lastPushAt = -Infinity;
 
 /** Read lazily: the two extensions' content scripts load in no guaranteed order */
 export function isYouTubeAutoFeedActive() {
@@ -103,11 +109,14 @@ function readOverheardSettings(event: Event) {
   const detail = isCustomEvent(event) ? event.detail : undefined;
   const push = settingsPushSchema.safeParse(detail);
   if (push.success) {
+    lastPushAt = push.data.message.timestamp;
     return push.data.message.data;
   }
 
   const reply = settingsReplySchema.safeParse(detail);
-  return reply.success ? reply.data.response.res : null;
+  // Settings read for a request from before the last push may be older than what it pushed
+  const isReplyCurrent = reply.success && reply.data.message.timestamp > lastPushAt;
+  return isReplyCurrent ? reply.data.response.res : null;
 }
 
 /** MAIN world, document_start: follows ytaf being switched on and off; calls back on every change */
