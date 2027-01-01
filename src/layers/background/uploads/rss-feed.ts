@@ -1,5 +1,5 @@
 import { MessageType, sendMessage } from "@/lib/messaging/extension-messaging";
-import { sendToOffscreenDocument } from "@/lib/offscreen/offscreen-document";
+import { sendRepeatablyToOffscreenDocument } from "@/lib/offscreen/offscreen-document";
 import { parseRssFeed } from "@/lib/youtube/rss-feed";
 import { YOUTUBE_ORIGIN } from "@/lib/youtube/site";
 
@@ -14,7 +14,9 @@ async function parseUploadsFeed(xml: string) {
     return parseRssFeed(xml);
   }
 
-  return await sendToOffscreenDocument(() => sendMessage(MessageType.OFFSCREEN_PARSE_RSS, { xml })).catch(() => null);
+  return await sendRepeatablyToOffscreenDocument(() => sendMessage(MessageType.OFFSCREEN_PARSE_RSS, { xml })).catch(
+    () => null
+  );
 }
 
 /** The channel's latest uploads (newest first, up to 15) from its RSS feed, or null when the feed is unavailable */
