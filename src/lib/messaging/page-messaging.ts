@@ -26,6 +26,13 @@ const pageStateSchema = storedStateSchema
   });
 export type PageState = z.infer<typeof pageStateSchema>;
 
+/** The state at one moment; of two snapshots, the one with the higher revision is the newer */
+const pageStateSnapshotSchema = z.object({
+  revision: z.number(),
+  state: pageStateSchema
+});
+export type PageStateSnapshot = z.infer<typeof pageStateSnapshotSchema>;
+
 const officialSubscriptionChangeSchema = z.object({
   channelId: channelIdSchema,
   isSubscribed: z.boolean()
@@ -48,11 +55,11 @@ const PAGE_MESSAGE_SCHEMAS = {
   /** MAIN -> ISOLATED: the current state (null until storage is read) */
   [PageMessage.GET_PAGE_STATE]: {
     request: NO_PAYLOAD,
-    reply: pageStateSchema.nullable()
+    reply: pageStateSnapshotSchema.nullable()
   },
   /** ISOLATED -> MAIN: pushed on every storage change, and once when the bridge is ready */
   [PageMessage.PAGE_STATE_CHANGED]: {
-    request: pageStateSchema,
+    request: pageStateSnapshotSchema,
     reply: NO_REPLY
   },
   /**
