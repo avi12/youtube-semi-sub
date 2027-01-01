@@ -144,6 +144,16 @@ export const isAiEnabledItem = defineSchemaItem({
 });
 
 /**
+ * Whether a download or a deletion of the local AI model is under way, so one the browser closed on is noticed by the
+ * next start of the background
+ */
+export const isLocalModelUnsettledItem = defineSchemaItem({
+  key: "local:isLocalModelUnsettled",
+  schema: z.boolean(),
+  fallback: false
+});
+
+/**
  * The model's verdicts per AI filter and video - a cache like `channelVideos`, so `selectFeedVideos` stays synchronous.
  * A video without a verdict is pending
  */

@@ -2,6 +2,8 @@ import { Engine, getOrLoadGlobalLiteRtLm, unloadLiteRtLm } from "@litert-lm/core
 
 import type { ChatMessage } from "@/lib/ai/chat-message";
 import { MessageType, sendMessage } from "@/lib/messaging/extension-messaging";
+import { createSerialQueue } from "@/lib/state/serial-queue";
+import { MILLISECONDS_PER_MINUTE } from "@/lib/utils/time";
 import { z } from "@/lib/zod";
 
 import {
@@ -25,6 +27,8 @@ const LITERT_WASM_LOADER_PATH = "/litertlm-wasm/litertlm_wasm_internal.js";
 const MAX_CONTEXT_TOKENS = 4096;
 /** The engine holds the model in GPU memory - give it back once the previews and passes go quiet */
 const ENGINE_IDLE_RELEASE_MS = 60_000;
+/** Far past what a full batch takes on a slow GPU: a run that long is stuck, and everything else waits behind it */
+const INFERENCE_TIMEOUT_MS = 5 * MILLISECONDS_PER_MINUTE;
 const PERCENT = 100;
 
 const replyContentSchema = z.union([
@@ -41,11 +45,24 @@ const replyMessageSchema = z.looseObject({
   content: replyContentSchema.optional()
 });
 
-let enginePromise: Promise<Engine> | null = null;
+enum EngineStatus {
+  UNLOADED = "unloaded",
+  LOADED = "loaded",
+  /** It failed to load (an unsuitable GPU), which isn't retried until the model is downloaded again */
+  BROKEN = "broken"
+}
+
+let engineState:
+  | { status: EngineStatus.UNLOADED | EngineStatus.BROKEN }
+  | {
+      status: EngineStatus.LOADED;
+      engine: Engine;
+    } = { status: EngineStatus.UNLOADED };
 let idleReleaseTimer: ReturnType<typeof setTimeout> | undefined;
-let pendingInference: Promise<unknown> = Promise.resolve();
-/** An engine that failed to load (an unsuitable GPU) isn't retried until the model is downloaded again */
-let isEngineBroken = false;
+/** Everything that loads, uses or frees the engine runs in here, so it is never freed under a running inference */
+const enqueueEngineTask = createSerialQueue();
+/** Aborted when the model is deleted: what runs on it is cut short, and what waits for a turn doesn't start */
+let modelUse = new AbortController();
 let activeDownload: {
   controller: AbortController;
   fraction: number;
@@ -101,15 +118,21 @@ function announceDownloadChange(fraction: number | null) {
   sendMessage(MessageType.AI_MODEL_DOWNLOAD_CHANGED, { fraction }).catch(() => {});
 }
 
-async function runDownload(controller: AbortController) {
+async function runDownload(signal: AbortSignal) {
+  if (await isLiteRtModelCached()) {
+    return true;
+  }
+
   try {
     return await streamModelIntoCache({
-      signal: controller.signal,
+      signal,
       onProgress(fraction) {
-        if (activeDownload) {
-          activeDownload.fraction = fraction;
+        // A chunk still in the pipe after the download ended must not show up as progress of the next one
+        if (activeDownload?.controller.signal !== signal) {
+          return;
         }
 
+        activeDownload.fraction = fraction;
         announceDownloadChange(fraction);
       }
     });
@@ -122,20 +145,17 @@ async function runDownload(controller: AbortController) {
 
 /**
  * Downloads the model into the cache, announcing its progress (at most once per percent) and its end. A second call
- * while one runs joins it. Resolves to whether the model is on disk, including when it already was
+ * while one runs joins it. Resolves to whether the model is on disk, including when it already was. The caller runs
+ * deletions and starts in turn, so a call never finds a download that is being cancelled
  */
-export async function downloadLiteRtModel() {
+export function downloadLiteRtModel() {
   if (activeDownload) {
-    return await activeDownload.result;
+    return activeDownload.result;
   }
 
-  if (await isLiteRtModelCached()) {
-    return true;
-  }
-
-  isEngineBroken = false;
   const controller = new AbortController();
-  const result = runDownload(controller).finally(() => {
+  // Claimed before anything is awaited, so two calls in a row share one download
+  const result = runDownload(controller.signal).finally(() => {
     activeDownload = null;
     announceDownloadChange(null);
   });
@@ -144,11 +164,7 @@ export async function downloadLiteRtModel() {
     fraction: 0,
     result
   };
-  return await result;
-}
-
-function cancelLiteRtDownload() {
-  activeDownload?.controller.abort();
+  return result;
 }
 
 async function createEngine(model: Blob) {
@@ -161,17 +177,16 @@ async function createEngine(model: Blob) {
   });
 }
 
+/** Only from within an engine task */
 async function releaseEngine() {
   clearTimeout(idleReleaseTimer);
-  const pending = enginePromise;
-  enginePromise = null;
 
-  if (!pending) {
-    return;
+  if (engineState.status === EngineStatus.LOADED) {
+    const { engine } = engineState;
+    engineState = { status: EngineStatus.UNLOADED };
+    await engine.delete().catch(() => {});
   }
 
-  const engine = await pending.catch(() => null);
-  await engine?.delete().catch(() => {});
   // The wasm module too, so a re-downloaded model starts clean
   try {
     unloadLiteRtLm();
@@ -180,9 +195,10 @@ async function releaseEngine() {
   }
 }
 
+/** Only from within an engine task */
 async function ensureEngine() {
-  if (enginePromise) {
-    return await enginePromise;
+  if (engineState.status === EngineStatus.LOADED) {
+    return engineState.engine;
   }
 
   const model = await readLiteRtModelBlob();
@@ -190,20 +206,29 @@ async function ensureEngine() {
     return null;
   }
 
-  enginePromise = createEngine(model);
   try {
-    return await enginePromise;
+    const engine = await createEngine(model);
+    engineState = {
+      status: EngineStatus.LOADED,
+      engine
+    };
+    return engine;
   } catch (error) {
-    isEngineBroken = true;
+    engineState = { status: EngineStatus.BROKEN };
     throw error;
   }
 }
 
 function scheduleIdleRelease() {
   clearTimeout(idleReleaseTimer);
+
+  if (engineState.status !== EngineStatus.LOADED) {
+    return;
+  }
+
   // The timer lives as long as this page; a page that goes away frees the engine with it anyway
   idleReleaseTimer = setTimeout(() => {
-    releaseEngine().catch(() => {});
+    enqueueEngineTask(releaseEngine).catch(console.error);
   }, ENGINE_IDLE_RELEASE_MS);
 }
 
@@ -223,9 +248,10 @@ function readReplyText(reply: unknown) {
   return text || null;
 }
 
-async function runConversation(messages: ChatMessage[]) {
+async function runConversation({ messages, signal }: { messages: ChatMessage[]; signal: AbortSignal }) {
   const lastMessage = messages.at(-1);
-  if (!lastMessage || isEngineBroken) {
+  const isEngineBroken = engineState.status === EngineStatus.BROKEN;
+  if (!lastMessage || isEngineBroken || signal.aborted) {
     return null;
   }
 
@@ -240,9 +266,24 @@ async function runConversation(messages: ChatMessage[]) {
       messages: messages.slice(0, -1)
     }
   });
+  const runSignal = AbortSignal.any([signal, AbortSignal.timeout(INFERENCE_TIMEOUT_MS)]);
+  function cancelRun() {
+    conversation.cancel();
+  }
+
+  runSignal.addEventListener("abort", cancelRun);
+
+  // The model may have been deleted while the engine loaded
+  if (signal.aborted) {
+    cancelRun();
+  }
+
   try {
-    return readReplyText(await conversation.sendMessage(lastMessage.content));
+    const reply = readReplyText(await conversation.sendMessage(lastMessage.content));
+    // Cut short, it may still have answered with half a reply
+    return runSignal.aborted ? null : reply;
   } finally {
+    runSignal.removeEventListener("abort", cancelRun);
     await conversation.delete().catch(() => {});
   }
 }
@@ -252,28 +293,33 @@ async function runConversation(messages: ChatMessage[]) {
  * runs one inference at a time, so calls queue behind each other. Null when the model is missing or the run fails
  */
 export function inferWithLiteRt(messages: ChatMessage[]) {
-  const inference = pendingInference
-    .catch(() => {})
-    .then(async () => {
-      clearTimeout(idleReleaseTimer);
-      try {
-        return await runConversation(messages);
-      } catch {
-        await releaseEngine();
-        return null;
-      } finally {
-        scheduleIdleRelease();
-      }
-    });
-  pendingInference = inference;
-  return inference;
+  const { signal } = modelUse;
+  return enqueueEngineTask(async () => {
+    clearTimeout(idleReleaseTimer);
+    try {
+      return await runConversation({
+        messages,
+        signal
+      });
+    } catch {
+      await releaseEngine();
+      return null;
+    } finally {
+      scheduleIdleRelease();
+    }
+  });
 }
 
-/** Opt-out: stop any download, free the engine and drop the model from disk */
+/** Opt-out: stop any download and inference, free the engine, and drop the model from disk */
 export async function deleteLiteRtModel() {
-  cancelLiteRtDownload();
-  await activeDownload?.result.catch(() => false);
-  await releaseEngine();
-  await deleteLiteRtModelCache();
-  isEngineBroken = false;
+  modelUse.abort();
+  modelUse = new AbortController();
+  activeDownload?.controller.abort();
+  await activeDownload?.result;
+  // One task, so an inference waiting its turn can't load the engine again from a model about to be deleted
+  await enqueueEngineTask(async () => {
+    await releaseEngine();
+    await deleteLiteRtModelCache();
+    engineState = { status: EngineStatus.UNLOADED };
+  });
 }

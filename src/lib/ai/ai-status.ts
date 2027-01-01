@@ -71,5 +71,13 @@ export function isAiModelReady(status: AiStatus | null) {
   return isAiEngineAvailable(status) && status.isModelReady;
 }
 
+/** How a requested download of the local model ended */
+export enum ModelDownloadOutcome {
+  DOWNLOADED = "downloaded",
+  /** AI match was turned off meanwhile, or a newer request took over */
+  CANCELLED = "cancelled",
+  FAILED = "failed"
+}
+
 /** Broadcast by the page downloading the local model: its progress, then null once the download ended */
 export const modelDownloadChangeSchema = aiDownloadSchema;

@@ -1,6 +1,11 @@
 import { defineExtensionMessaging, type ProtocolWithReturn } from "@webext-core/messaging";
 
-import { aiStatusSchema, downloadFractionSchema, modelDownloadChangeSchema } from "@/lib/ai/ai-status";
+import {
+  aiStatusSchema,
+  downloadFractionSchema,
+  modelDownloadChangeSchema,
+  ModelDownloadOutcome
+} from "@/lib/ai/ai-status";
 import { chatMessageSchema } from "@/lib/ai/chat-message";
 import { aiFilterSchema } from "@/lib/filter/schema/video-filter-schema";
 import { defineValidatedMessaging } from "@/lib/messaging/validated-messaging";
@@ -78,11 +83,11 @@ const MESSAGE_SCHEMAS = {
   },
   /**
    * Popup -> background: download the local LiteRT-LM model (the user just opted in). Resolves once the download
-   * ended, to whether the model is on disk; progress arrives as `aiModelDownloadChanged`
+   * ended, to how it ended; progress arrives as `aiModelDownloadChanged`
    */
   [MessageType.DOWNLOAD_AI_MODEL]: {
     request: NO_PAYLOAD,
-    reply: z.boolean()
+    reply: z.enum(ModelDownloadOutcome)
   },
   /**
    * Content script -> background: the in-page dialog's way to AI match setup - the popup, where the download and

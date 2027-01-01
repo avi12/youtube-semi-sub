@@ -1,3 +1,4 @@
+import { enqueueModelStep } from "#ai-match/background/model-steps";
 import { readAiStatus } from "#ai-match/background/read-ai-status";
 import { type BatchJudge, classifyVideos, videoBatchSchema } from "#ai-match/classify/classifier";
 import { createBuiltInJudge } from "#ai-match/classify/judges/built-in-judge";
@@ -13,6 +14,7 @@ import type { ClassifyRequest } from "@/lib/messaging/extension-messaging";
 import { sortNewestFirst } from "@/lib/schemas/feed-video";
 import { getJudgingFilters } from "@/lib/schemas/semi-subscription";
 import type { StoredState } from "@/lib/schemas/stored-state";
+import { createCoalescedRunner } from "@/lib/state/coalesced-runner";
 import {
   aiVerdictsItem,
   channelVideosItem,
@@ -85,9 +87,12 @@ export function collectClassificationJobs({
   return [...jobsByKey.values()].filter(job => job.videos.length > 0);
 }
 
-/** A judge for the engine this browser resolves to - only when its model is already on disk, so nothing downloads */
+/**
+ * A judge for the engine this browser resolves to - only when its model is already on disk, so nothing downloads. A
+ * model being deleted isn't ready: a pass that counted on it would drop the editor's requests without judging them
+ */
 async function openReadyJudge() {
-  const status = await readAiStatus();
+  const status = await enqueueModelStep(readAiStatus);
   if (!isAiModelReady(status)) {
     return null;
   }
@@ -129,15 +134,20 @@ async function runJobs({ jobs, judge }: { jobs: ClassificationJob[]; judge: Batc
   }
 }
 
-const queuedRequests: ClassifyRequest[] = [];
+/** Replaced, never changed in place: a pass keeps the list it started with */
+let queuedRequests: ClassifyRequest[] = [];
+
+/** By identity: requests may have been queued, and old ones dropped, since the pass took its list */
+function dequeueRequests(requests: ClassifyRequest[]) {
+  queuedRequests = queuedRequests.filter(request => !requests.includes(request));
+}
 
 async function runPass() {
+  const requests = queuedRequests;
   if (!(await isAiEnabledItem.getValue())) {
-    queuedRequests.length = 0;
+    dequeueRequests(requests);
     return;
   }
-
-  const requests = [...queuedRequests];
 
   const [subscriptions, channelVideos, aiVerdicts] = await Promise.all([
     semiSubscriptionsItem.getValue(),
@@ -151,7 +161,7 @@ async function runPass() {
     aiVerdicts
   });
   if (jobs.length === 0) {
-    queuedRequests.splice(0, requests.length);
+    dequeueRequests(requests);
     return;
   }
 
@@ -161,7 +171,7 @@ async function runPass() {
     return;
   }
 
-  queuedRequests.splice(0, requests.length);
+  dequeueRequests(requests);
 
   try {
     await runJobs({
@@ -173,15 +183,7 @@ async function runPass() {
   }
 }
 
-let currentRun: Promise<void> | null = null;
-let isRerunNeeded = false;
-
-async function runUntilSettled() {
-  do {
-    isRerunNeeded = false;
-    await runPass().catch(console.error);
-  } while (isRerunNeeded);
-}
+const runPasses = createCoalescedRunner(() => runPass().catch(console.error));
 
 /**
  * Judges whatever AI filters still have to judge, one pass at a time: a call while a pass runs queues one more pass
@@ -190,17 +192,8 @@ async function runUntilSettled() {
  */
 export function classifyPendingVideos(request?: ClassifyRequest) {
   if (request) {
-    queuedRequests.push(request);
-    queuedRequests.splice(0, queuedRequests.length - MAX_QUEUED_REQUESTS);
+    queuedRequests = [...queuedRequests, request].slice(-MAX_QUEUED_REQUESTS);
   }
 
-  if (currentRun) {
-    isRerunNeeded = true;
-    return currentRun;
-  }
-
-  currentRun = runUntilSettled().finally(() => {
-    currentRun = null;
-  });
-  return currentRun;
+  return runPasses();
 }

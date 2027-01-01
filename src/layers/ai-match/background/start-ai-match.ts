@@ -1,57 +1,18 @@
 import { classifyPendingVideos } from "#ai-match/background/classification";
-import { readAiStatus } from "#ai-match/background/read-ai-status";
 import {
-  deleteLocalModel,
-  downloadLocalModel,
-  readLocalModelDownloadFraction
-} from "#ai-match/engine/litert/litert-client";
-import { isLiteRtModelCached } from "#ai-match/engine/litert/litert-model";
+  handleAiTurnedOff,
+  readSettledAiStatus,
+  recoverLocalModel,
+  requestLocalModel,
+  settleAnnouncedDownload
+} from "#ai-match/background/local-model-lifecycle";
 import { browser } from "#imports";
-import { AiEngine } from "@/lib/ai/ai-status";
 import { MessageType, onMessage } from "@/lib/messaging/extension-messaging";
 import { channelVideosItem, isAiEnabledItem, semiSubscriptionsItem } from "@/lib/storage";
 
 /** Fire and forget: a pass reports its own errors and the triggers don't wait on it */
 function scheduleClassification() {
   void classifyPendingVideos();
-}
-
-/**
- * A local-model download ended (either way). With the model on disk, the waiting AI filters get judged; without it
- * the opt-in didn't complete, so the switch goes back off rather than promising matches that never come
- */
-async function handleLocalModelDownloadEnded() {
-  if (await isLiteRtModelCached()) {
-    scheduleClassification();
-    return;
-  }
-
-  const isAnotherDownloadRunning = (await readLocalModelDownloadFraction()) !== null;
-  const shouldDisableAi = !isAnotherDownloadRunning && (await isAiEnabledItem.getValue());
-  if (shouldDisableAi) {
-    await isAiEnabledItem.setValue(false);
-  }
-}
-
-/** Only for a user who just switched AI match on, and only on a browser that resolves to the local model */
-async function downloadRequestedModel() {
-  const [status, isAiEnabled] = await Promise.all([readAiStatus(), isAiEnabledItem.getValue()]);
-  const isLocalDownloadWanted = status.engine === AiEngine.LITE_RT && isAiEnabled;
-  if (!isLocalDownloadWanted) {
-    return false;
-  }
-
-  const isDownloaded = await downloadLocalModel();
-  await handleLocalModelDownloadEnded();
-  return isDownloaded;
-}
-
-/** Opt-out deletes the local model; also catches up on a deletion an earlier worker didn't get to finish */
-async function deleteModelWhileOff() {
-  const isModelLeftOver = !(await isAiEnabledItem.getValue()) && (await isLiteRtModelCached());
-  if (isModelLeftOver) {
-    await deleteLocalModel();
-  }
 }
 
 async function openAiSettings() {
@@ -64,8 +25,8 @@ async function openAiSettings() {
  * the local one only when the user asks for it right after opting in
  */
 export function startAiMatch() {
-  onMessage(MessageType.GET_AI_STATUS, () => readAiStatus());
-  onMessage(MessageType.DOWNLOAD_AI_MODEL, () => downloadRequestedModel());
+  onMessage(MessageType.GET_AI_STATUS, () => readSettledAiStatus());
+  onMessage(MessageType.DOWNLOAD_AI_MODEL, () => requestLocalModel());
   onMessage(MessageType.OPEN_AI_SETTINGS, () => openAiSettings());
 
   onMessage(MessageType.CLASSIFY_VIDEOS, request => {
@@ -77,7 +38,7 @@ export function startAiMatch() {
   onMessage(MessageType.AI_MODEL_DOWNLOAD_CHANGED, async ({ fraction }) => {
     const isDownloadEnded = fraction === null;
     if (isDownloadEnded) {
-      await handleLocalModelDownloadEnded();
+      await settleAnnouncedDownload();
     }
   });
 
@@ -87,7 +48,7 @@ export function startAiMatch() {
       return;
     }
 
-    deleteLocalModel().catch(console.error);
+    handleAiTurnedOff().catch(console.error);
   });
   // New uploads were cached, or a filter was added or edited
   channelVideosItem.watch(scheduleClassification);
@@ -95,5 +56,5 @@ export function startAiMatch() {
 
   // Picks up whatever an earlier pass left pending (the worker was stopped, the model wasn't ready yet)
   scheduleClassification();
-  deleteModelWhileOff().catch(console.error);
+  recoverLocalModel().catch(console.error);
 }

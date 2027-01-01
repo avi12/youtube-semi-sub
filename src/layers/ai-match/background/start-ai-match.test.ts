@@ -38,6 +38,21 @@ function createVideo({
   return video;
 }
 
+/** As many editor requests as are kept waiting */
+const FULL_REQUEST_QUEUE = 8;
+
+function createPreviewRequest(videoId: string) {
+  return {
+    filter: AI_FILTER,
+    videos: [
+      createVideo({
+        videoId,
+        title: "Review"
+      })
+    ]
+  };
+}
+
 const fakeLanguageModel = {
   availability: vi.fn(async () => BuiltInAvailability.AVAILABLE),
   create: vi.fn(async () => createFakeBase().base)
@@ -154,6 +169,25 @@ describe("startAiMatch with the built-in model", () => {
         ccccccccccc: true
       });
     });
+  });
+
+  it("judges a preview requested while a full queue of earlier ones waits for the model check", async () => {
+    await semiSubscriptionsItem.setValue({});
+    await isAiEnabledItem.setValue(true);
+    await classifyPendingVideos();
+
+    const modelCheck = Promise.withResolvers<BuiltInAvailability>();
+    fakeLanguageModel.availability.mockClear();
+    fakeLanguageModel.availability.mockReturnValueOnce(modelCheck.promise);
+    for (let i = 0; i < FULL_REQUEST_QUEUE; i++) {
+      void classifyPendingVideos(createPreviewRequest(`earlier${i}aaa`));
+    }
+    await vi.waitFor(() => expect(fakeLanguageModel.availability).toHaveBeenCalled());
+
+    const isJudged = classifyPendingVideos(createPreviewRequest("newestaaaaa"));
+    modelCheck.resolve(BuiltInAvailability.AVAILABLE);
+    await isJudged;
+    expect((await aiVerdictsItem.getValue())[KEY]).toHaveProperty("newestaaaaa");
   });
 
   it("deletes the local model on opt-out, closing the offscreen page that holds it", async () => {
