@@ -29,6 +29,7 @@
   import ListItem from "#popup/ui/list/ListItem.svelte";
   import LoadingIndicator from "#popup/ui/feedback/LoadingIndicator.svelte";
   import Snackbar from "#popup/ui/feedback/Snackbar.svelte";
+  import { showFailure } from "#popup/ui/feedback/snackbar-state.svelte";
   import Switch from "#popup/ui/buttons/Switch.svelte";
   import { untrack } from "svelte";
 
@@ -41,9 +42,12 @@
   const IS_MOTION_ALLOWED = !prefersReducedMotion();
 
   let storedState = $state.raw(untrack(() => initialState));
-  const { subscriptions, channelVideos, aiVerdicts, isAiEnabled, isExtensionEnabled, isAnimationsEnabled } = $derived(
-    storedState
-  );
+  /** What the user just switched, shown until it is stored - or forgotten, when it couldn't be */
+  let unstoredSettings = $state.raw<Partial<Pick<StoredState, "isExtensionEnabled" | "isAnimationsEnabled">>>({});
+  const { subscriptions, channelVideos, aiVerdicts, isAiEnabled, isExtensionEnabled, isAnimationsEnabled } = $derived({
+    ...storedState,
+    ...unstoredSettings
+  });
   let editingChannelId = $state<string | null>(null);
   let announcement = $state("");
   let isRefreshing = $state(false);
@@ -52,6 +56,7 @@
   $effect(() =>
     subscribeToStoredState(state => {
       storedState = state;
+      unstoredSettings = {};
     }));
 
   $effect(() => {
@@ -116,6 +121,20 @@
       now: Date.now()
     })}`;
   });
+
+  function storeSetting({ setting, store }: {
+    setting: typeof unstoredSettings;
+    store: () => Promise<void>;
+  }) {
+    unstoredSettings = {
+      ...unstoredSettings,
+      ...setting
+    };
+    store().catch(() => {
+      unstoredSettings = {};
+      showFailure("Couldn't change that setting - try again");
+    });
+  }
 
   function closeEditor(channelId: string) {
     // Another channel's editor may have been opened since
@@ -216,11 +235,10 @@
         {#snippet trailing()}
           <Switch
             bind:checked={() => isExtensionEnabled, isEnabled => {
-              storedState = {
-                ...storedState,
-                isExtensionEnabled: isEnabled
-              };
-              void isExtensionEnabledItem.setValue(isEnabled);
+              storeSetting({
+                setting: { isExtensionEnabled: isEnabled },
+                store: () => isExtensionEnabledItem.setValue(isEnabled)
+              });
             }} />
         {/snippet}
       </ListItem>
@@ -231,11 +249,10 @@
         {#snippet trailing()}
           <Switch
             bind:checked={() => isAnimationsEnabled, isEnabled => {
-              storedState = {
-                ...storedState,
-                isAnimationsEnabled: isEnabled
-              };
-              void isAnimationsEnabledItem.setValue(isEnabled);
+              storeSetting({
+                setting: { isAnimationsEnabled: isEnabled },
+                store: () => isAnimationsEnabledItem.setValue(isEnabled)
+              });
             }} />
         {/snippet}
       </ListItem>
