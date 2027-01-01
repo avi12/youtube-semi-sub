@@ -11,7 +11,7 @@
   import ModePicker from "#dialog/parts/ModePicker.svelte";
   import { createDialogState } from "./dialog-state.svelte";
   import SemiSubSnackbar from "./SemiSubSnackbar.svelte";
-  import { ToastMessage } from "./toast-message";
+  import { describeChangeFailure, ToastMessage } from "./toast-message";
   import { isAiModelReady } from "@/lib/ai/ai-status";
   import { isVideoFilterValid } from "@/lib/filter/schema/filter-validity";
   import { MessageType, sendMessage } from "@/lib/messaging/extension-messaging";
@@ -20,6 +20,7 @@
   import { SUBSCRIPTION_MODE_NAME } from "@/lib/schemas/subscription-mode";
   import { removeSemiSubscription, saveSemiSubscription } from "@/lib/semi-subscription-storage";
   import { isAiEnabledItem } from "@/lib/storage";
+  import { isExtensionUnloaded } from "@/lib/utils/extension-context";
   import { getYouTubeSite, YouTubeSite } from "@/lib/youtube/site";
   import { DEFAULT_EDITOR_CONTROLS, FilterEditor } from "#filter-editor";
   import { onMount, untrack } from "svelte";
@@ -43,6 +44,7 @@
 
   let elDialog = $state<HTMLDialogElement>();
   let toastMessage = $state<ToastMessage | null>(null);
+  let failureMessage = $state<ToastMessage | null>(null);
 
   const dialogState = untrack(() => createDialogState({
     channelId: channel.channelId,
@@ -73,6 +75,7 @@
     task: () => Promise<void>;
     message: ToastMessage;
   }) {
+    failureMessage = null;
     const isDone = await submission.run(task);
     if (isDone) {
       toastMessage = message;
@@ -80,10 +83,15 @@
       return;
     }
 
+    if (!submission.isFailed) {
+      return;
+    }
+
+    failureMessage = describeChangeFailure();
+
     // Closed meanwhile, its own notice shows nowhere
-    const isFailureUnseen = submission.isFailed && !elDialog?.open;
-    if (isFailureUnseen) {
-      toastMessage = ToastMessage.CHANGE_FAILED;
+    if (!elDialog?.open) {
+      toastMessage = failureMessage;
     }
   }
 
@@ -153,8 +161,8 @@
         </DialogNotice>
       {/if}
 
-      {#if submission.isFailed}
-        <DialogNotice>{ToastMessage.CHANGE_FAILED}</DialogNotice>
+      {#if failureMessage}
+        <DialogNotice>{failureMessage}</DialogNotice>
       {/if}
 
       <FilterEditor
@@ -169,12 +177,18 @@
           {#if isAiModelReady(aiStatus) && !isAiEnabled}
             <DialogButton
               label="Turn on AI match"
-              onclick={() => isAiEnabledItem.setValue(true)}
+              onclick={() => isAiEnabledItem.setValue(true).catch(() => {
+                failureMessage = describeChangeFailure();
+              })}
               variant={DialogButtonVariant.TONAL} />
           {:else}
             <DialogButton
               label="Set up AI match"
-              onclick={() => sendMessage(MessageType.OPEN_AI_SETTINGS).catch(() => {})}
+              onclick={() => sendMessage(MessageType.OPEN_AI_SETTINGS).catch(() => {
+                if (isExtensionUnloaded()) {
+                  failureMessage = ToastMessage.EXTENSION_UNLOADED;
+                }
+              })}
               variant={DialogButtonVariant.TONAL} />
           {/if}
         {/snippet}

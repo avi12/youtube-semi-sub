@@ -52,11 +52,15 @@
   }
 
   onMount(() => {
-    requestAnimationFrame(() => {
+    // Counted from the frame it enters on: in a hidden tab the timer would otherwise close it before it ever slid in
+    const entranceFrame = requestAnimationFrame(() => {
       isEntered = true;
+      scheduleDismiss();
     });
-    scheduleDismiss();
-    return () => clearTimeout(dismissTimer);
+    return () => {
+      cancelAnimationFrame(entranceFrame);
+      clearTimeout(dismissTimer);
+    };
   });
 </script>
 
@@ -64,6 +68,7 @@
   <c3-toast
     {@attach attachToBody}
     {@attach attachMobileToastDirection}
+    data-yss-toast
     ontransitionend={(e: TransitionEvent) => {
       if (isClosing && e.target === e.currentTarget) {
         onDone();
@@ -78,6 +83,7 @@
     class:ytSnackbarContainerClosed={isClosing}
     class:ytSnackbarContainerOpened={!isClosing}
     {@attach attachToSnackbarContainer}
+    data-yss-toast
     onanimationend={e => {
       if (isClosing && e.target === e.currentTarget) {
         onDone();

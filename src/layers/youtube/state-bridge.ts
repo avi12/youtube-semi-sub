@@ -1,3 +1,4 @@
+import { showChangeFailure } from "#dialog";
 import type { ContentScriptContext } from "#imports";
 import { selectHiddenVideoIds } from "@/lib/filter/title-filter";
 import { MessageType, sendMessage } from "@/lib/messaging/extension-messaging";
@@ -61,7 +62,7 @@ export function startStateBridge(context: Pick<ContentScriptContext, "onInvalida
       await setSemiSubscriptionSubscribed(change);
     }),
     pageMessenger.onMessage(PageMessage.SEMI_UNSUBSCRIBE, async ({ channelId }) => {
-      await removeSemiSubscription(channelId);
+      await removeSemiSubscription(channelId).catch(showChangeFailure);
     }),
     subscribeToStoredState(publishPageState)
   ];
