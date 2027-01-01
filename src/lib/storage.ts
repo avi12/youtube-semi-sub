@@ -186,16 +186,6 @@ export async function readStoredState() {
   return storedStateSchema.parse(Object.fromEntries(entries));
 }
 
-/** Calls back whenever any part of the stored state changes; returns the function that stops watching */
-export function watchStoredState(callback: () => void) {
-  const unwatchers = Object.values(STORED_STATE_ITEMS).map(item => item.watch(() => callback()));
-  return () => {
-    for (const unwatch of unwatchers) {
-      unwatch();
-    }
-  };
-}
-
 /**
  * Calls back with the whole stored state, then again after every change to any part of it. One read at a time, and a
  * change during a read is read again, so states arrive in order and the last one is what is stored. Returns the

@@ -10,18 +10,17 @@
     type SemiSubscription
   } from "@/lib/schemas/semi-subscription";
   import type { StoredState } from "@/lib/schemas/stored-state";
-  import { removeSemiSubscription, restoreSemiSubscription } from "@/lib/semi-subscription-storage";
   import {
     isAnimationsEnabledItem,
     isExtensionEnabledItem,
-    readStoredState,
-    watchStoredState
+    subscribeToStoredState
   } from "@/lib/storage";
   import { prefersReducedMotion } from "@/lib/utils/motion";
   import { pluralize } from "@/lib/utils/pluralize";
   import { formatRelativeTime } from "@/lib/youtube/video/relative-time";
   import { followModelDownload, refreshAiStatus } from "#popup/ai/ai-match-setup.svelte";
   import AiMatchCard from "#popup/ai/AiMatchCard.svelte";
+  import { removeWithUndo } from "#popup/channel-removal";
   import ChannelRow from "#popup/ChannelRow.svelte";
   import EmptyState from "#popup/EmptyState.svelte";
   import { LOADING_INDICATOR_SIZE, REFRESH_ICON } from "#popup/icons";
@@ -30,7 +29,6 @@
   import ListItem from "#popup/ui/list/ListItem.svelte";
   import LoadingIndicator from "#popup/ui/feedback/LoadingIndicator.svelte";
   import Snackbar from "#popup/ui/feedback/Snackbar.svelte";
-  import { showSnackbar } from "#popup/ui/feedback/snackbar-state.svelte";
   import Switch from "#popup/ui/buttons/Switch.svelte";
   import { untrack } from "svelte";
 
@@ -40,7 +38,6 @@
 
   const { initialState }: Props = $props();
 
-  const UNDO_SNACKBAR_TIMEOUT_MS = 10_000;
   const IS_MOTION_ALLOWED = !prefersReducedMotion();
 
   let storedState = $state.raw(untrack(() => initialState));
@@ -53,8 +50,8 @@
   let isRefreshFailed = $state(false);
 
   $effect(() =>
-    watchStoredState(async () => {
-      storedState = await readStoredState();
+    subscribeToStoredState(state => {
+      storedState = state;
     }));
 
   $effect(() => {
@@ -120,20 +117,23 @@
     })}`;
   });
 
+  function closeEditor(channelId: string) {
+    // Another channel's editor may have been opened since
+    if (editingChannelId === channelId) {
+      editingChannelId = null;
+    }
+  }
+
   async function removeSubscription(subscription: SemiSubscription) {
-    const { channelId, title } = subscription;
-    editingChannelId = null;
-    await removeSemiSubscription(channelId);
-    announcement = `Removed ${title}`;
-    showSnackbar({
-      message: announcement,
-      actionLabel: "Undo",
-      onAction() {
-        announcement = `Restored ${title}`;
-        void restoreSemiSubscription(subscription);
-      },
-      timeoutMs: UNDO_SNACKBAR_TIMEOUT_MS
+    const isRemoved = await removeWithUndo({
+      subscription,
+      onAnnounce(message) {
+        announcement = message;
+      }
     });
+    if (isRemoved) {
+      closeEditor(subscription.channelId);
+    }
   }
 </script>
 
@@ -195,7 +195,12 @@
             {isAiEnabled}
             isEditing={editingChannelId === subscription.channelId}
             onEditingChange={isEditing => {
-              editingChannelId = isEditing ? subscription.channelId : null;
+              if (isEditing) {
+                editingChannelId = subscription.channelId;
+                return;
+              }
+
+              closeEditor(subscription.channelId);
             }}
             onRemove={() => removeSubscription(subscription)}
             {subscription} />

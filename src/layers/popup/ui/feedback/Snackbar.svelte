@@ -3,26 +3,32 @@
   import Icon from "#popup/ui/Icon.svelte";
   import { dismissSnackbar, getSnackbar } from "#popup/ui/feedback/snackbar-state.svelte";
 
-  const request = $derived(getSnackbar());
+  /** At most one, keyed by the request: a newer one gets its own element, and with it its own countdown */
+  const requests = $derived([getSnackbar()].filter(request => request !== null));
 </script>
 
-{#if request}
-  <output style:--snackbar-timeout="{request.timeoutMs}ms" class="snackbar" onanimationend={dismissSnackbar}>
+{#each requests as request (request)}
+  <output
+    style:--snackbar-timeout="{request.timeoutMs}ms"
+    class="snackbar"
+    onanimationend={() => dismissSnackbar(request)}>
     <span class="snackbar__message">{request.message}</span>
-    <button
-      class="snackbar__action"
-      onclick={() => {
-        request.onAction();
-        dismissSnackbar();
-      }}
-      type="button">
-      {request.actionLabel}
-    </button>
-    <button class="snackbar__close" aria-label="Close" onclick={dismissSnackbar} type="button">
+    {#if request.action}
+      <button
+        class="snackbar__action"
+        onclick={() => {
+          request.action?.onClick();
+          dismissSnackbar(request);
+        }}
+        type="button">
+        {request.action.label}
+      </button>
+    {/if}
+    <button class="snackbar__close" aria-label="Close" onclick={() => dismissSnackbar(request)} type="button">
       <Icon path={CLOSE_ICON} />
     </button>
   </output>
-{/if}
+{/each}
 
 <style>
   .snackbar {

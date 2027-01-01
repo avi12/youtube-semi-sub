@@ -19,7 +19,7 @@
     channelVideos: ChannelVideos | undefined;
     isEditing: boolean;
     onEditingChange: (isEditing: boolean) => void;
-    onRemove: () => void;
+    onRemove: () => Promise<void>;
   }
 
   const {

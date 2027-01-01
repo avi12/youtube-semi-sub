@@ -7,12 +7,13 @@
   import { getModeFilter, type SemiSubscription } from "@/lib/schemas/semi-subscription";
   import type { SubscriptionMode } from "@/lib/schemas/subscription-mode";
   import { setSemiSubscriptionFilter } from "@/lib/semi-subscription-storage";
-  import { FilterEditor, FOCUSED_ON_OPEN_SELECTOR } from "#filter-editor";
+  import { createSubmission, FilterEditor, FOCUSED_ON_OPEN_SELECTOR } from "#filter-editor";
   import AiSetupAction from "#popup/ai/AiSetupAction.svelte";
   import Button from "#popup/ui/buttons/Button.svelte";
   import ConnectedButtons from "#popup/ui/buttons/ConnectedButtons.svelte";
+  import { showFailure } from "#popup/ui/feedback/snackbar-state.svelte";
   import Icon from "#popup/ui/Icon.svelte";
-  import { onMount, untrack } from "svelte";
+  import { onDestroy, onMount, untrack } from "svelte";
 
   interface Props {
     id: string;
@@ -22,10 +23,18 @@
     videos: FeedVideo[];
     isCached: boolean;
     onClose: () => void;
-    onRemove: () => void;
+    /** Reports its own outcome, a failed removal included */
+    onRemove: () => Promise<void>;
   }
 
-  const { id, subscription, mode, videos, isCached, onClose, onRemove }: Props = $props();
+  const { id, subscription, mode: currentMode, videos, isCached, onClose, onRemove }: Props = $props();
+
+  /** The user may subscribe or unsubscribe meanwhile; the draft still belongs to the mode it was opened in */
+  const mode = untrack(() => currentMode);
+  const submission = createSubmission({
+    onUnseenFailure: () => showFailure(`Couldn't save your change to ${subscription.title} - try again`)
+  });
+  onDestroy(submission.dispose);
 
   let draftFilter = $state<VideoFilter>(
     untrack(() => ({
@@ -36,7 +45,8 @@
     }))
   );
   let isFetching = $state(false);
-  let isMember = $state(untrack(() => subscription.isMember ?? false));
+  /** Undefined until the user sets it, so a save leaves one changed elsewhere meanwhile alone */
+  let editedMembership = $state<boolean>();
   const isDraftValid = $derived(isVideoFilterValid(draftFilter));
 
   onMount(async () => {
@@ -66,32 +76,40 @@
       return;
     }
 
-    await setSemiSubscriptionFilter({
-      channelId: subscription.channelId,
-      mode,
-      filter: $state.snapshot(draftFilter),
-      isMember
-    });
-    onClose();
+    const isSaved = await submission.run(() =>
+      setSemiSubscriptionFilter({
+        channelId: subscription.channelId,
+        mode,
+        filter: $state.snapshot(draftFilter),
+        isMember: editedMembership
+      }));
+    if (isSaved) {
+      onClose();
+    }
   }}>
   <FilterEditor
     isLoading={isFetching && videos.length === 0}
     {mode}
     {videos}
     bind:filter={draftFilter}
-    bind:isMember>
+    bind:isMember={() => editedMembership ?? subscription.isMember ?? false, isMember => {
+      editedMembership = isMember;
+    }}>
     {#snippet aiSetup({ isAiEnabled })}
       <AiSetupAction {isAiEnabled} />
     {/snippet}
   </FilterEditor>
+  {#if submission.isFailed}
+    <p class="editor__error" role="alert">Couldn't save your change - try again</p>
+  {/if}
   <footer class="editor__actions">
-    <Button onclick={onRemove} size="s" variant="text">
+    <Button disabled={submission.isRunning} onclick={() => submission.run(onRemove)} size="s" variant="text">
       <Icon path={DELETE_ICON} />
       Remove
     </Button>
     <ConnectedButtons>
       <Button onclick={onClose} size="s" variant="tonal">Cancel</Button>
-      <Button disabled={!isDraftValid} size="s" type="submit" variant="filled">Save</Button>
+      <Button disabled={!isDraftValid || submission.isRunning} size="s" type="submit" variant="filled">Save</Button>
     </ConnectedButtons>
   </footer>
 </form>
@@ -113,6 +131,13 @@
         opacity var(--m3-easing),
         translate var(--m3-easing-spatial);
     }
+  }
+
+  .editor__error {
+    margin: 0;
+    color: var(--m3c-error);
+    font-weight: 500;
+    font-size: 13px;
   }
 
   .editor__actions {
