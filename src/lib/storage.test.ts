@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fakeBrowser } from "wxt/testing/fake-browser";
 
 const CHANNEL_ID = "UCBJycsmduvYEL83R_U4JriQ";
+const OTHER_CHANNEL_ID = "UCXuqSBlHAE6Xw-yeJA0Tunw";
 const CHECKED_AT = 1_800_000_000_000;
 
 /** A v1 cache: from before Shorts were marked */
@@ -144,17 +145,78 @@ describe("the stored state", () => {
     });
   });
 
-  it("calls back on a change to any part of it, until it is told to stop", async () => {
-    const { isAnimationsEnabledItem, isExtensionEnabledItem, watchStoredState } = await loadStorage();
+  it("delivers the current state, then the state after every change, until it is told to stop", async () => {
+    const { isAnimationsEnabledItem, isExtensionEnabledItem, subscribeToStoredState } = await loadStorage();
     const callback = vi.fn();
-    const stopWatching = watchStoredState(callback);
+    const stop = subscribeToStoredState(callback);
+    await vi.waitFor(() => expect(callback).toHaveBeenCalledTimes(1));
 
-    await isExtensionEnabledItem.setValue(false);
-    await isAnimationsEnabledItem.setValue(false);
-    expect(callback).toHaveBeenCalledTimes(2);
+    await Promise.all([isExtensionEnabledItem.setValue(false), isAnimationsEnabledItem.setValue(false)]);
+    await vi.waitFor(() =>
+      expect(callback).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          isExtensionEnabled: false,
+          isAnimationsEnabled: false
+        })
+      )
+    );
 
-    stopWatching();
+    const { length: callCount } = callback.mock.calls;
+    stop();
     await isExtensionEnabledItem.setValue(true);
-    expect(callback).toHaveBeenCalledTimes(2);
+    expect(callback).toHaveBeenCalledTimes(callCount);
+  });
+});
+
+describe("an item's subscribe", () => {
+  beforeEach(() => {
+    fakeBrowser.reset();
+  });
+
+  it("drops the first read when a change overtook it", async () => {
+    const { isAiEnabledItem } = await loadStorage();
+    const seen: boolean[] = [];
+    isAiEnabledItem.subscribe(isAiEnabled => seen.push(isAiEnabled));
+    await isAiEnabledItem.setValue(true);
+    await isAiEnabledItem.getValue();
+    expect(seen.at(-1)).toBe(true);
+  });
+});
+
+describe("mutateStorageItem", () => {
+  beforeEach(() => {
+    fakeBrowser.reset();
+  });
+
+  it("applies concurrent mutations one after another, async mutators too", async () => {
+    const { channelCheckedAtItem, mutateStorageItem } = await loadStorage();
+    await Promise.all(
+      [CHANNEL_ID, OTHER_CHANNEL_ID].map(channelId =>
+        mutateStorageItem({
+          item: channelCheckedAtItem,
+          async mutator(checkedAt) {
+            await Promise.resolve();
+            return {
+              ...checkedAt,
+              [channelId]: CHECKED_AT
+            };
+          }
+        })
+      )
+    );
+    expect(Object.keys(await channelCheckedAtItem.getValue())).toHaveLength(2);
+  });
+
+  it("writes nothing when the mutator returns what it was given", async () => {
+    const { channelCheckedAtItem, mutateStorageItem } = await loadStorage();
+    const onChange = vi.fn();
+    channelCheckedAtItem.watch(onChange);
+    const setValue = vi.spyOn(channelCheckedAtItem, "setValue");
+    await mutateStorageItem({
+      item: channelCheckedAtItem,
+      mutator: checkedAt => checkedAt
+    });
+    expect(setValue).not.toHaveBeenCalled();
+    expect(onChange).not.toHaveBeenCalled();
   });
 });

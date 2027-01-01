@@ -1,3 +1,4 @@
+import type { MaybePromise } from "@webext-core/messaging";
 import type { StorageItemKey, WxtStorageItemOptions } from "wxt/utils/storage";
 
 import { storage } from "#imports";
@@ -8,6 +9,8 @@ import {
   migrateSemiSubscriptionsToV4
 } from "@/lib/schemas/semi-subscription";
 import { type StoredState, storedStateSchema } from "@/lib/schemas/stored-state";
+import { createCoalescedRunner } from "@/lib/state/coalesced-runner";
+import { createSerialQueue } from "@/lib/state/serial-queue";
 import { z } from "@/lib/zod";
 
 const SEMI_SUBSCRIPTIONS_VERSION = 4;
@@ -52,15 +55,39 @@ function defineSchemaItem<Schema extends z.ZodType>({
     return parsed.success ? parsed.data : fallback;
   }
 
+  async function getValue() {
+    return parseOrFallback(await item.getValue());
+  }
+
   return {
-    async getValue() {
-      return parseOrFallback(await item.getValue());
-    },
+    getValue,
     setValue(value: z.infer<Schema>) {
       return item.setValue(schema.parse(value));
     },
     watch(callback: (value: z.infer<Schema>, previousValue: z.infer<Schema>) => void) {
       return item.watch((value, previousValue) => callback(parseOrFallback(value), parseOrFallback(previousValue)));
+    },
+    /**
+     * Calls back with the stored value, then with every change. Watched before it is read, and a read that a change
+     * overtook is dropped, so the last value called back with is the one stored. Returns the function that stops it
+     */
+    subscribe(callback: (value: z.infer<Schema>) => void) {
+      let isReadOutdated = false;
+      const unwatch = item.watch(value => {
+        isReadOutdated = true;
+        callback(parseOrFallback(value));
+      });
+      getValue()
+        .then(value => {
+          if (!isReadOutdated) {
+            callback(value);
+          }
+        })
+        .catch(console.error);
+      return () => {
+        isReadOutdated = true;
+        unwatch();
+      };
     }
   };
 }
@@ -159,17 +186,55 @@ export function watchStoredState(callback: () => void) {
   };
 }
 
-const pendingMutationByItem = new WeakMap<object, Promise<unknown>>();
+/**
+ * Calls back with the whole stored state, then again after every change to any part of it. One read at a time, and a
+ * change during a read is read again, so states arrive in order and the last one is what is stored. Returns the
+ * function that stops it
+ */
+export function subscribeToStoredState(callback: (state: StoredState) => void) {
+  let isStopped = false;
+  const deliver = createCoalescedRunner(async () => {
+    const state = await readStoredState();
+    if (!isStopped) {
+      callback(state);
+    }
+  });
 
-/** Serialises read-modify-write per item so concurrent mutations never drop each other's changes */
-export function mutateStorageItem<T>({ item, mutator }: { item: StorageItem<T>; mutator: (value: T) => T }) {
-  const previous = pendingMutationByItem.get(item) ?? Promise.resolve();
-  const next = previous
-    .catch(() => {})
-    .then(async () => {
-      const value = await item.getValue();
-      await item.setValue(mutator(value));
-    });
-  pendingMutationByItem.set(item, next);
-  return next;
+  function handleChange() {
+    deliver().catch(console.error);
+  }
+
+  const unwatchers = Object.values(STORED_STATE_ITEMS).map(item => item.watch(handleChange));
+  handleChange();
+  return () => {
+    isStopped = true;
+    for (const unwatch of unwatchers) {
+      unwatch();
+    }
+  };
+}
+
+const mutationQueueByItem = new WeakMap<object, ReturnType<typeof createSerialQueue>>();
+
+/**
+ * Serialises read-modify-write per item so concurrent mutations never drop each other's changes. A mutator that
+ * depends on another item reads it itself, inside the mutation, so what it decides on is never older than its turn.
+ * Returning the value it was given writes nothing. The queue is this context's own: only the background mutates
+ */
+export function mutateStorageItem<T>({
+  item,
+  mutator
+}: {
+  item: StorageItem<T>;
+  mutator: (value: T) => MaybePromise<T>;
+}) {
+  const enqueue = mutationQueueByItem.get(item) ?? createSerialQueue();
+  mutationQueueByItem.set(item, enqueue);
+  return enqueue(async () => {
+    const value = await item.getValue();
+    const nextValue = await mutator(value);
+    if (!Object.is(nextValue, value)) {
+      await item.setValue(nextValue);
+    }
+  });
 }
