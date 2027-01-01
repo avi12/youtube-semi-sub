@@ -1,11 +1,11 @@
 import { classifyPendingVideos, startAiMatch } from "#ai-match";
+import { pruneChannelCaches } from "#background/cache/channel-cache";
 import {
-  pruneChannelCaches,
   refreshAllChannels,
   refreshChannel,
   refreshChannels,
   UPLOADS_UNAVAILABLE_ERROR
-} from "#background/cache/channel-cache";
+} from "#background/cache/channel-refresh";
 import { browser } from "#imports";
 import { collectAiFilterKeys } from "@/lib/filter/ai-verdicts";
 import { MessageType, onMessage } from "@/lib/messaging/extension-messaging";
