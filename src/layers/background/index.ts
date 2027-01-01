@@ -10,6 +10,7 @@ import { browser } from "#imports";
 import { collectAiFilterKeys } from "@/lib/filter/ai-verdicts";
 import { MessageType, onMessage } from "@/lib/messaging/extension-messaging";
 import { isUploadsWatched, isVideosTabRead, type SemiSubscriptions } from "@/lib/schemas/semi-subscription";
+import { commitSubscriptionCommand } from "@/lib/semi-subscription-storage";
 import { semiSubscriptionsItem } from "@/lib/storage";
 
 const REFRESH_ALARM_NAME = "refresh-channels";
@@ -117,6 +118,8 @@ export function startBackground() {
       previousSubscriptions
     }).catch(console.error);
   });
+
+  onMessage(MessageType.CHANGE_SUBSCRIPTIONS, commitSubscriptionCommand);
 
   onMessage(MessageType.REFRESH_CHANNEL, ({ channelId }) => refreshChannel(channelId));
 

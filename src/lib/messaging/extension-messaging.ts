@@ -6,9 +6,11 @@ import { aiFilterSchema } from "@/lib/filter/schema/video-filter-schema";
 import { defineValidatedMessaging } from "@/lib/messaging/validated-messaging";
 import { channelIdSchema } from "@/lib/schemas/channel";
 import { feedVideoSchema, MAX_CACHED_VIDEOS_PER_CHANNEL } from "@/lib/schemas/feed-video";
+import { subscriptionCommandSchema } from "@/lib/schemas/subscription-command";
 import { z } from "@/lib/zod";
 
 export enum MessageType {
+  CHANGE_SUBSCRIPTIONS = "change-subscriptions",
   REFRESH_CHANNEL = "refresh-channel",
   REFRESH_ALL_CHANNELS = "refresh-all-channels",
   REFRESH_STALE_CHANNELS = "refresh-stale-channels",
@@ -35,6 +37,14 @@ export type ClassifyRequest = z.infer<typeof classifyRequestSchema>;
 
 /** Every message's payload and reply: the one source of their types, checked on both ends */
 const MESSAGE_SCHEMAS = {
+  /**
+   * Popup/content script -> background: one change to the semi-subscriptions. The background is their only writer, so
+   * edits made at once in several tabs and the popup never overwrite each other. Resolves once it is stored
+   */
+  [MessageType.CHANGE_SUBSCRIPTIONS]: {
+    request: subscriptionCommandSchema,
+    reply: NO_REPLY
+  },
   /**
    * Content script/popup -> background: fetch a channel's latest uploads now and return them (unfiltered). Cached only
    * when the channel is semi-subscribed, so the dialog can preview a channel first. Rejects when they can't be loaded

@@ -19,7 +19,7 @@ const semiSubscriptionV3Schema = semiSubscriptionV2Schema.extend({
 });
 type SemiSubscriptionV3 = z.infer<typeof semiSubscriptionV3Schema>;
 
-const semiSubscriptionSchema = semiSubscriptionV2Schema.omit({ filter: true }).extend({
+export const semiSubscriptionSchema = semiSubscriptionV2Schema.omit({ filter: true }).extend({
   /** Picks the videos added to the feed while the user isn't subscribed; null until one is saved in that mode */
   followFilter: videoFilterSchema.nullable(),
   /** Picks the videos hidden from the feed while the user is subscribed; null until one is saved in that mode */

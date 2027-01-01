@@ -2,10 +2,12 @@ import { describe, expect, it } from "vitest";
 
 import { FilterKind, type RegexFilter } from "@/lib/filter/schema/video-filter-schema";
 import type { SemiSubscription } from "@/lib/schemas/semi-subscription";
+import { type SubscriptionCommand, SubscriptionCommandType } from "@/lib/schemas/subscription-command";
 import { SubscriptionMode } from "@/lib/schemas/subscription-mode";
-import { applyOfficialSubscription, mergeSemiSubscription } from "@/lib/semi-subscription-storage";
+import { mergeSemiSubscription, reduceSubscriptions } from "@/lib/semi-subscription-storage";
 
 const CHANNEL_ID = "UCBJycsmduvYEL83R_U4JriQ";
+const OTHER_CHANNEL_ID = "UCXuqSBlHAE6Xw-yeJA0Tunw";
 const CREATED_AT = 1_700_000_000_000;
 const NOW = 1_800_000_000_000;
 const AVATAR_URL = "https://yt3.googleusercontent.com/avatar=s88-c-k-c0x00ffffff-no-rj";
@@ -140,53 +142,102 @@ describe("mergeSemiSubscription", () => {
   });
 });
 
-describe("applyOfficialSubscription", () => {
+describe("reduceSubscriptions", () => {
   const subscriptions = { [CHANNEL_ID]: PREVIOUS };
 
-  it("switches to hiding on an official subscribe, keeping both filters", () => {
-    expect(
-      applyOfficialSubscription({
-        subscriptions,
-        channelId: CHANNEL_ID,
-        isSubscribed: true
-      })
-    ).toEqual({
+  function reduce(command: SubscriptionCommand) {
+    return reduceSubscriptions({
+      subscriptions,
+      command,
+      now: NOW
+    });
+  }
+
+  it("switches to hiding on an official subscribe and back on an unsubscribe, keeping both filters", () => {
+    const subscribed = reduce({
+      type: SubscriptionCommandType.SET_SUBSCRIBED,
+      channelId: CHANNEL_ID,
+      isSubscribed: true
+    });
+    expect(subscribed).toEqual({
       [CHANNEL_ID]: {
         ...PREVIOUS,
         isSubscribed: true
       }
     });
-  });
-
-  it("switches back to following on an official unsubscribe", () => {
     expect(
-      applyOfficialSubscription({
-        subscriptions: {
-          [CHANNEL_ID]: {
-            ...PREVIOUS,
-            isSubscribed: true
-          }
+      reduceSubscriptions({
+        subscriptions: subscribed,
+        command: {
+          type: SubscriptionCommandType.SET_SUBSCRIBED,
+          channelId: CHANNEL_ID,
+          isSubscribed: false
         },
-        channelId: CHANNEL_ID,
-        isSubscribed: false
+        now: NOW
       })
     ).toEqual(subscriptions);
   });
 
-  it("leaves channels that aren't semi-subscribed, and unchanged ones, as they are", () => {
+  it("replaces one mode's filter and keeps the rest", () => {
     expect(
-      applyOfficialSubscription({
-        subscriptions,
-        channelId: "UCXuqSBlHAE6Xw-yeJA0Tunw",
-        isSubscribed: true
+      reduce({
+        type: SubscriptionCommandType.SET_FILTER,
+        channelId: CHANNEL_ID,
+        mode: SubscriptionMode.FOLLOW,
+        filter: REVIEW_FILTER,
+        isMember: true
       })
-    ).toBe(subscriptions);
+    ).toEqual({
+      [CHANNEL_ID]: {
+        ...PREVIOUS,
+        followFilter: REVIEW_FILTER,
+        isMember: true
+      }
+    });
+  });
+
+  it("removes a channel", () => {
     expect(
-      applyOfficialSubscription({
-        subscriptions,
+      reduce({
+        type: SubscriptionCommandType.REMOVE,
+        channelId: CHANNEL_ID
+      })
+    ).toEqual({});
+  });
+
+  it("returns the same object when a command changes nothing", () => {
+    const unchanging: SubscriptionCommand[] = [
+      {
+        type: SubscriptionCommandType.SET_SUBSCRIBED,
+        channelId: OTHER_CHANNEL_ID,
+        isSubscribed: true
+      },
+      {
+        type: SubscriptionCommandType.SET_SUBSCRIBED,
         channelId: CHANNEL_ID,
         isSubscribed: false
-      })
-    ).toBe(subscriptions);
+      },
+      {
+        type: SubscriptionCommandType.REMOVE,
+        channelId: OTHER_CHANNEL_ID
+      },
+      {
+        type: SubscriptionCommandType.SET_FILTER,
+        channelId: OTHER_CHANNEL_ID,
+        mode: SubscriptionMode.FOLLOW,
+        filter: REVIEW_FILTER
+      },
+      // An undo after the channel was semi-subscribed again
+      {
+        type: SubscriptionCommandType.RESTORE,
+        subscription: {
+          ...PREVIOUS,
+          followFilter: REVIEW_FILTER
+        }
+      }
+    ];
+    for (const command of unchanging) {
+      expect(reduce(command)).toBe(subscriptions);
+    }
   });
 });
