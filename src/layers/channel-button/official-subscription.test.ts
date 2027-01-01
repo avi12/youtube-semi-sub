@@ -105,6 +105,84 @@ describe("installSubscriptionWatch", () => {
     expect(pageMessenger.sendMessage).not.toHaveBeenCalled();
   });
 
+  /** Issues both requests at once; each is answered when its gate opens */
+  function pressTwice() {
+    const first = Promise.withResolvers<Response>();
+    const second = Promise.withResolvers<Response>();
+    previousFetch.mockReturnValueOnce(first.promise).mockReturnValueOnce(second.promise);
+    return {
+      first,
+      second
+    };
+  }
+
+  it("keeps the later press when the responses arrive in reverse", async () => {
+    const channelId = "UCsBjURrPoezykLs9EqgamOA";
+    const { first, second } = pressTwice();
+    void fetch(SUBSCRIBE_URL, {
+      method: "POST",
+      body: buildBody([channelId])
+    });
+    void fetch(UNSUBSCRIBE_URL, {
+      method: "POST",
+      body: buildBody([channelId])
+    });
+    second.resolve(new Response("{}"));
+    await flushReports();
+    first.resolve(new Response("{}"));
+    await flushReports();
+    expect(readOfficialSubscription(channelId)).toBe(false);
+    expect(pageMessenger.sendMessage).toHaveBeenCalledExactlyOnceWith(PageMessage.OFFICIAL_SUBSCRIPTION_CHANGED, {
+      channelId,
+      isSubscribed: false
+    });
+  });
+
+  it("counts an earlier press accepted after the later one failed", async () => {
+    const channelId = "UC-lHJZR3Gqxm24_Vd_AJ5Yw";
+    const { first, second } = pressTwice();
+    void fetch(SUBSCRIBE_URL, {
+      method: "POST",
+      body: buildBody([channelId])
+    });
+    void fetch(UNSUBSCRIBE_URL, {
+      method: "POST",
+      body: buildBody([channelId])
+    });
+    setObservedOfficialSubscription({
+      channelId,
+      isSubscribed: false
+    });
+    second.resolve(new Response("{}", { status: HTTP_FORBIDDEN }));
+    await flushReports();
+    first.resolve(new Response("{}"));
+    await flushReports();
+    expect(readOfficialSubscription(channelId)).toBe(true);
+  });
+
+  it("goes back to the last accepted press when the later one fails after it", async () => {
+    const channelId = "UCHnyfMqiRRG1u-2MsSQLbXA";
+    const { first, second } = pressTwice();
+    void fetch(SUBSCRIBE_URL, {
+      method: "POST",
+      body: buildBody([channelId])
+    });
+    void fetch(UNSUBSCRIBE_URL, {
+      method: "POST",
+      body: buildBody([channelId])
+    });
+    setObservedOfficialSubscription({
+      channelId,
+      isSubscribed: false
+    });
+    first.resolve(new Response("{}"));
+    await flushReports();
+    expect(readOfficialSubscription(channelId)).toBe(false);
+    second.resolve(new Response("{}", { status: HTTP_FORBIDDEN }));
+    await flushReports();
+    expect(readOfficialSubscription(channelId)).toBe(true);
+  });
+
   it("ignores a body without channel ids", async () => {
     await fetch(SUBSCRIBE_URL, {
       method: "POST",
@@ -186,7 +264,24 @@ describe("applySubscriptionSnapshot", () => {
     });
   });
 
+  it("ends on the newest snapshot when an older one's switch isn't stored yet", () => {
+    const channelId = "UCY1kMZp36IQSyNx_9h4mpCg";
+    applySubscriptionSnapshot(() => true);
+    applySubscriptionSnapshot(() => false);
+    deliverPageState([
+      buildSubscription({
+        channelId,
+        isSubscribed: false
+      })
+    ]);
+    expect(pageMessenger.sendMessage).toHaveBeenLastCalledWith(PageMessage.OFFICIAL_SUBSCRIPTION_CHANGED, {
+      channelId,
+      isSubscribed: false
+    });
+  });
+
   it("leaves channels that already match, and those this tab saw the user subscribe to or leave", () => {
+    const matchingChannelId = "UC29ju8bIPH5as8OGnQzwJyA";
     setObservedOfficialSubscription({
       channelId: observedChannelId,
       isSubscribed: false
@@ -194,7 +289,7 @@ describe("applySubscriptionSnapshot", () => {
     applySubscriptionSnapshot(() => true);
     deliverPageState([
       buildSubscription({
-        channelId: subscribedChannelId,
+        channelId: matchingChannelId,
         isSubscribed: true
       }),
       buildSubscription({

@@ -18,7 +18,7 @@ import { getYouTubeSite } from "@/lib/youtube/site";
 import { z } from "@/lib/zod";
 
 import {
-  onObservedOfficialSubscriptionChange,
+  onOfficialSubscriptionChange,
   readOfficialSubscription,
   setObservedOfficialSubscription
 } from "./official-subscription";
@@ -180,14 +180,14 @@ function trackPage() {
   let isStopped = false;
   const scheduleCheck = createFrameScheduler(check);
   const bodyObserver = new MutationObserver(scheduleCheck);
-  const stopWatchingObservedChanges = onObservedOfficialSubscriptionChange(() => mounted?.sync());
+  const stopWatchingSubscription = onOfficialSubscriptionChange(() => mounted?.sync());
 
   function stop() {
     isStopped = true;
     bodyObserver.disconnect();
     mounted?.destroy();
     mounted = null;
-    stopWatchingObservedChanges();
+    stopWatchingSubscription();
     document.removeEventListener(SUBSCRIPTION_CHANGED_EVENT, handleSubscriptionChanged, true);
   }
 
