@@ -6,6 +6,7 @@ import {
   videoRendererSchema
 } from "#feed/items/feed-schemas";
 import type { FeedVideo } from "@/lib/schemas/feed-video";
+import { createSingleFlight } from "@/lib/state/single-flight";
 import { MILLISECONDS_PER_MINUTE } from "@/lib/utils/time";
 import { InnerTubeEndpoint, postInnerTube } from "@/lib/youtube/page/innertube";
 import { shortsLockupSchema } from "@/lib/youtube/schemas/renderers";
@@ -42,13 +43,15 @@ const channelNativesSchema = z.object({
 type ChannelNatives = z.infer<typeof channelNativesSchema>;
 
 const cacheEntrySchema = z.object({
-  fetchedAt: z.number(),
-  natives: z.promise(channelNativesSchema.nullable()),
-  result: channelNativesSchema.nullable().optional()
+  requestedAt: z.number(),
+  isFailed: z.boolean(),
+  natives: channelNativesSchema.nullable()
 });
 type CacheEntry = z.infer<typeof cacheEntrySchema>;
 
+/** What each tab's last finished request left; one still running is only in `shareTabRequest` */
 const cacheByTab = new Map<string, CacheEntry>();
+const shareTabRequest = createSingleFlight<ChannelNatives | null>();
 
 function cacheKey({ channelId, tab }: TabRequest) {
   return `${tab}:${channelId}`;
@@ -100,34 +103,35 @@ async function fetchChannelNatives({ channelId, tab }: TabRequest) {
   return parseChannelNatives(response);
 }
 
-function isEntryFresh(entry: CacheEntry) {
-  const isFailed = entry.result === null;
+function isEntryFresh({ requestedAt, isFailed }: CacheEntry) {
   const maxAge = isFailed ? FAILED_FETCH_RETRY_MS : CACHE_TTL_MS;
-  return Date.now() - entry.fetchedAt < maxAge;
+  return Date.now() - requestedAt < maxAge;
+}
+
+/** A stale result keeps serving lookups until the refetch lands, and survives a failed refetch */
+async function refreshTab(request: TabRequest) {
+  const key = cacheKey(request);
+  const requestedAt = Date.now();
+  const fetched = await fetchChannelNatives(request).catch(() => null);
+  const natives = fetched ?? cacheByTab.get(key)?.natives ?? null;
+  cacheByTab.set(key, {
+    requestedAt,
+    isFailed: !fetched,
+    natives
+  });
+  return natives;
 }
 
 function loadTab(request: TabRequest) {
   const key = cacheKey(request);
   const cached = cacheByTab.get(key);
   const isCachedFresh = cached && isEntryFresh(cached);
-  if (isCachedFresh) {
-    return cached.natives;
-  }
-
-  // A stale result keeps serving lookups until the refetch lands, and survives a failed refetch
-  const entry: CacheEntry = {
-    fetchedAt: Date.now(),
-    natives: Promise.resolve(null),
-    result: cached?.result
-  };
-  entry.natives = fetchChannelNatives(request)
-    .catch(() => null)
-    .then(natives => {
-      entry.result = natives ?? cached?.result ?? null;
-      return entry.result;
-    });
-  cacheByTab.set(key, entry);
-  return entry.natives;
+  return isCachedFresh
+    ? Promise.resolve(cached.natives)
+    : shareTabRequest({
+        key,
+        task: () => refreshTab(request)
+      });
 }
 
 /** Loads the tab each video's native renderer comes from - one request per channel and tab */
@@ -145,7 +149,7 @@ export function loadChannelNatives(videos: readonly Pick<FeedVideo, "channelId" 
 
 /** What is already loaded - never waits */
 function findLoadedNatives(request: TabRequest) {
-  return cacheByTab.get(cacheKey(request))?.result ?? null;
+  return cacheByTab.get(cacheKey(request))?.natives ?? null;
 }
 
 function findLoadedNativesOf(video: Pick<FeedVideo, "channelId" | "isShort">) {
