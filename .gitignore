@@ -4,6 +4,7 @@ node_modules/
 .fallow/
 .svelte-check/
 user-profiles/
+.chrome-for-testing/
 .dev-logs/
 tmp/
 *.log
