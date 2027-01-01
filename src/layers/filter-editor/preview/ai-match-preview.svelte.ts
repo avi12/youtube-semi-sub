@@ -1,5 +1,6 @@
 import { untrack } from "svelte";
 
+import { createAiStatusRequest } from "#filter-editor/preview/ai-status-request";
 import { type AiStatus, isAiEngineAvailable } from "@/lib/ai/ai-status";
 import { getAiFilterKey } from "@/lib/filter/ai-filter-key";
 import type { AiJudgeContext } from "@/lib/filter/judge/condition-judges";
@@ -34,38 +35,23 @@ export function watchAiMatchPreview(
     aiStatus: null
   });
 
-  function refreshStatus() {
-    sendMessage(MessageType.GET_AI_STATUS)
-      .then(aiStatus => {
-        aiState.aiStatus = aiStatus;
-      })
-      .catch(() => {});
-  }
+  const statusRequest = createAiStatusRequest(status => {
+    aiState.aiStatus = status;
+  });
 
   $effect(() => {
-    isAiEnabledItem
-      .getValue()
-      .then(isAiEnabled => {
-        aiState.isAiEnabled = isAiEnabled;
-      })
-      .catch(() => {});
-    aiVerdictsItem
-      .getValue()
-      .then(aiVerdicts => {
-        aiState.aiVerdicts = aiVerdicts;
-      })
-      .catch(() => {});
-    const unwatchers = [
-      isAiEnabledItem.watch(isAiEnabled => {
+    const unsubscribers = [
+      isAiEnabledItem.subscribe(isAiEnabled => {
         aiState.isAiEnabled = isAiEnabled;
       }),
-      aiVerdictsItem.watch(aiVerdicts => {
+      aiVerdictsItem.subscribe(aiVerdicts => {
         aiState.aiVerdicts = aiVerdicts;
       })
     ];
     return () => {
-      for (const unwatch of unwatchers) {
-        unwatch();
+      statusRequest.cancel();
+      for (const unsubscribe of unsubscribers) {
+        unsubscribe();
       }
     };
   });
@@ -78,7 +64,7 @@ export function watchAiMatchPreview(
     void aiState.isAiEnabled;
 
     if (isAiFilterShown) {
-      refreshStatus();
+      void statusRequest.refresh();
     }
   });
 
@@ -87,7 +73,7 @@ export function watchAiMatchPreview(
     void aiState.aiVerdicts;
 
     if (untrack(() => isWaitingForModel(aiState.aiStatus))) {
-      refreshStatus();
+      void statusRequest.refresh();
     }
   });
 
