@@ -46,10 +46,12 @@ export function registerSemiSubDialog(context: ContentScriptContext) {
     integratedUi.mount();
   }
 
-  pageMessenger.onMessage(PageMessage.OPEN_SEMI_SUB_DIALOG, ({ isSubscribed, ...channel }) => {
+  const stopListening = pageMessenger.onMessage(PageMessage.OPEN_SEMI_SUB_DIALOG, ({ isSubscribed, ...channel }) => {
     openDialog({
       channel,
       isSubscribed
     }).catch(console.error);
   });
+  // Else a retired content script would open a second dialog over its replacement's
+  context.onInvalidated(stopListening);
 }

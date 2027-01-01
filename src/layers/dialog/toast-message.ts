@@ -3,6 +3,7 @@ export enum ToastMessage {
   FILTER_SAVED = "Filter saved - your feed follows it right away",
   HIDE_FILTER_SAVED = "Filter saved - matching videos are hidden from your feed",
   REMOVED = "Semi-subscription removed",
+  CHANGE_FAILED = "Couldn't save your change - try again",
   HIDE_FILTER_REMOVED = "Filter removed - you'll see all their videos again"
 }
 
