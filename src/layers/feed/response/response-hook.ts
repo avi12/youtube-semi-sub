@@ -1,5 +1,12 @@
 import { isHiddenVideoListHonored } from "#feed/live/ytaf";
-import { composeForPageState, loadNativesFor, planForPageState, waitForPageState } from "#feed/session/feed-session";
+import {
+  composeForPageState,
+  findRejectedResumedIds,
+  loadNativesFor,
+  planForPageState,
+  rememberLoadedSpan,
+  waitForPageState
+} from "#feed/session/feed-session";
 import { findHiddenVideoIds } from "#feed/session/hidden-videos";
 import { recordFeedChange } from "#feed/session/inserted-videos";
 import type { PageState } from "@/lib/messaging/page-messaging";
@@ -117,8 +124,19 @@ function patchFeedDataNow({ data, isInserting }: { data: unknown; isInserting: b
           ...pageState,
           followedUploads: []
         },
-    removedVideoIds: hiddenIds
+    // A page YouTube answered before an unsubscribe still holds the channel's unfiltered videos
+    removedVideoIds: new Set([
+      ...hiddenIds,
+      ...findRejectedResumedIds({
+        contents: page.contents,
+        state
+      })
+    ])
   });
+  if (!page.isLaterPage) {
+    rememberLoadedSpan(composed?.loadedSince ?? null);
+  }
+
   const isHiddenListWritten = hiddenIds.size > 0 && !page.isLaterPage && isHiddenVideoListHonored();
   if (!composed && !isHiddenListWritten) {
     return null;

@@ -161,7 +161,8 @@ function clearMotionClasses(grid: FeedGrid) {
 
 /**
  * Writes `contents` to the grid; `isCurrent` is re-checked right before the write so a grid YouTube re-rendered
- * meanwhile is never overwritten with stale contents. Resolves to whether the write happened
+ * meanwhile is never overwritten with stale contents. `onWritten` runs in the same turn as the write, before the tiles
+ * move. Resolves to whether the write happened
  */
 export async function writeGridContents({
   grid,
@@ -170,7 +171,8 @@ export async function writeGridContents({
   removedIds,
   thumbnailUrls,
   isAnimated,
-  isCurrent
+  isCurrent,
+  onWritten
 }: {
   grid: FeedGrid;
   contents: unknown[];
@@ -179,11 +181,13 @@ export async function writeGridContents({
   thumbnailUrls: readonly string[];
   isAnimated: boolean;
   isCurrent: () => boolean;
+  onWritten: () => void;
 }) {
   if (!isAnimated) {
     const isWritable = isCurrent();
     if (isWritable) {
       grid.writeContents(contents);
+      onWritten();
       alignOpenMenuToItsVideo();
     }
 
@@ -203,6 +207,7 @@ export async function writeGridContents({
 
   const oldRects = recordTileRects(grid);
   grid.writeContents(contents);
+  onWritten();
   flushPolymer();
   // Polymer reuses tile elements across indexes, so a faded-out element may now hold a surviving video
   clearMotionClasses(grid);

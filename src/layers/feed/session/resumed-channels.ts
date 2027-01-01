@@ -5,16 +5,21 @@ import {
   titleFromGridItem,
   videoIdFromGridItem
 } from "#feed/items/feed-items";
-import { insertedVideoIds } from "#feed/session/inserted-videos";
+import { handOverVideo, isInsertedVideo, takeOverVideo } from "#feed/session/inserted-videos";
 import { MatchState } from "@/lib/filter/schema/video-filter-schema";
 import { createModeJudge } from "@/lib/filter/title-filter";
 import type { PageState } from "@/lib/messaging/page-messaging";
 import { SubscriptionMode } from "@/lib/schemas/subscription-mode";
 
-/** Channels the user unsubscribed from - back to following - while their unfiltered videos may still show */
+/**
+ * Channels the user unsubscribed from - back to following. Kept until they subscribe again: a feed page YouTube answered
+ * before the unsubscribe may still bring in the channel's unfiltered videos long after
+ */
 const resumedChannelIds = new Set<string>();
 /** Per subscribed channel, the Shorts this session had inserted when subscribing handed them over to YouTube */
 const handedOverShortIdsByChannel = new Map<string, Set<string>>();
+/** The channels of the inserted Shorts whose semi-subscription was dropped: a Short names no channel of its own */
+const channelIdByDroppedShortId = new Map<string, string>();
 let previousState: PageState | null = null;
 
 /**
@@ -27,6 +32,13 @@ let previousState: PageState | null = null;
 export function trackSubscriptionTransitions(state: PageState) {
   const previous = previousState;
   previousState = state;
+  for (const { videoId, channelId, isShort } of previous?.followedUploads ?? []) {
+    const isDroppedShort = isShort && !Object.hasOwn(state.subscriptions, channelId) && isInsertedVideo(videoId);
+    if (isDroppedShort) {
+      channelIdByDroppedShortId.set(videoId, channelId);
+    }
+  }
+
   for (const [channelId, { isSubscribed }] of Object.entries(state.subscriptions)) {
     const isPreviouslySubscribed = previous?.subscriptions[channelId]?.isSubscribed;
     const isTransition = isPreviouslySubscribed !== undefined && isPreviouslySubscribed !== isSubscribed;
@@ -37,7 +49,7 @@ export function trackSubscriptionTransitions(state: PageState) {
     if (!isSubscribed) {
       resumedChannelIds.add(channelId);
       for (const videoId of handedOverShortIdsByChannel.get(channelId) ?? []) {
-        insertedVideoIds.add(videoId);
+        takeOverVideo(videoId);
       }
       handedOverShortIdsByChannel.delete(channelId);
       continue;
@@ -46,7 +58,7 @@ export function trackSubscriptionTransitions(state: PageState) {
     resumedChannelIds.delete(channelId);
     const handedOverShortIds = new Set<string>();
     for (const video of previous?.followedUploads ?? []) {
-      const isHandedOver = video.channelId === channelId && insertedVideoIds.delete(video.videoId);
+      const isHandedOver = video.channelId === channelId && handOverVideo(video.videoId);
       if (isHandedOver && video.isShort) {
         handedOverShortIds.add(video.videoId);
       }
@@ -55,8 +67,8 @@ export function trackSubscriptionTransitions(state: PageState) {
   }
 }
 
-export function hasResumedChannels() {
-  return resumedChannelIds.size > 0;
+export function listResumedChannelIds() {
+  return [...resumedChannelIds];
 }
 
 /**
@@ -68,16 +80,40 @@ function readIsChannelSubscribed({ channelId, state }: { channelId: string; stat
 }
 
 /**
- * A resumed channel's videos in the feed, each judged by the channel's follow filter - by title, or by verdict for an
- * AI filter (pending without one) - not by the cached uploads, which lag right after a resume. A paused or unset
- * filter lets none through. A collaboration is judged only when the user is known not to be subscribed to any other
- * channel on it - one they are, or may be, subscribed to keeps it in the feed
+ * The feed's videos of a channel the user is subscribed to: YouTube lists those itself, also one this session inserted
+ * before the user dropped the semi-subscription and subscribed - a Short by the channel it was inserted for
+ */
+export function findSubscribedVideoIds({ contents, state }: { contents: readonly unknown[]; state: PageState }) {
+  const droppedShortIds = [...channelIdByDroppedShortId]
+    .filter(([, channelId]) =>
+      readIsChannelSubscribed({
+        channelId,
+        state
+      })
+    )
+    .map(([videoId]) => videoId);
+  const tileVideoIds = contents.flatMap(item => {
+    const isSubscribed = [...channelIdsFromGridItem(item)].some(channelId =>
+      readIsChannelSubscribed({
+        channelId,
+        state
+      })
+    );
+    return isSubscribed ? (videoIdFromGridItem(item) ?? []) : [];
+  });
+  return new Set([...droppedShortIds, ...tileVideoIds]);
+}
+
+/**
+ * A resumed channel's videos in the feed, each judged by the channel's follow filter - by title, or by verdict for an AI filter (pending without one) - not by the cached uploads, which lag right
+ * after a resume. A paused or unset filter lets none through, nor does a semi-subscription dropped since. A collaboration is judged only when the user is known not
+ * to be subscribed to any other channel on it - one they are, or may be, subscribed to keeps it in the feed
  */
 export function judgeResumedChannelVideos({ contents, state }: { contents: readonly unknown[]; state: PageState }) {
   return contents.flatMap(item => {
     const channelIds = [...channelIdsFromGridItem(item)];
+    const videoId = videoIdFromGridItem(item) ?? "";
     const channelId = channelIds.find(id => resumedChannelIds.has(id));
-    const videoId = videoIdFromGridItem(item);
     const subscription = channelId ? state.subscriptions[channelId] : undefined;
     const isKeptByOtherChannel = channelIds.some(
       id =>
@@ -87,12 +123,19 @@ export function judgeResumedChannelVideos({ contents, state }: { contents: reado
           state
         }) !== false
     );
-    if (!subscription || !videoId || isKeptByOtherChannel) {
+    // Dropped and then subscribed to, a channel is YouTube's to list again
+    const isResumed =
+      !!channelId &&
+      !readIsChannelSubscribed({
+        channelId,
+        state
+      });
+    if (!isResumed || !videoId || isKeptByOtherChannel) {
       return [];
     }
 
     const judge = createModeJudge({
-      filter: subscription.followFilter,
+      filter: subscription?.followFilter ?? null,
       mode: SubscriptionMode.FOLLOW,
       aiVerdicts: state.aiVerdicts,
       isAiEnabled: state.isAiEnabled
@@ -106,25 +149,10 @@ export function judgeResumedChannelVideos({ contents, state }: { contents: reado
       : MatchState.DOES_NOT_MATCH;
     return [
       {
+        channelId,
         videoId,
         matchState
       }
     ];
   });
-}
-
-/**
- * Once a resumed channel's rejected videos are out, the ones that passed are this session's to manage like the ones
- * it inserted - so a later filter edit takes them out too
- */
-export function settleResumedChannels({ contents, state }: Parameters<typeof judgeResumedChannelVideos>[0]) {
-  for (const { videoId, matchState } of judgeResumedChannelVideos({
-    contents,
-    state
-  })) {
-    if (matchState === MatchState.MATCHES) {
-      insertedVideoIds.add(videoId);
-    }
-  }
-  resumedChannelIds.clear();
 }

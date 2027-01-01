@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type * as ChannelNativesNamespace from "#feed/channel-natives";
-import { desktopFeedItem, feedVideo, richItem, videoId } from "#feed/fixtures/feed-fixtures";
+import { CHANNEL_ID, desktopFeedItem, feedVideo, richItem, videoId } from "#feed/fixtures/feed-fixtures";
 import {
   AI_FILTER,
   type FeedSession,
@@ -142,20 +142,14 @@ describe("a semi-subscription switched back to following by an official unsubscr
     ).toEqual(new Set([videoId(4)]));
   });
 
-  it("manages the passing ones like its own once the feed is clean, so a filter edit takes them out", () => {
-    const state = resume();
+  it("takes out a passing one once a filter edit rejects it", () => {
+    resume();
     const contents = [
       semiChannelItem({
         index: 5,
         title: "Keep this"
       })
     ];
-    session.settleResumedChannels({
-      contents,
-      state
-    });
-    expect(session.hasResumedChannels()).toBe(false);
-
     const editedFilter = pageState({
       isSubscribed: false,
       followedUploads: [],
@@ -173,6 +167,106 @@ describe("a semi-subscription switched back to following by an official unsubscr
     ).toEqual(new Set([videoId(5)]));
   });
 
+  it("keeps a passing video the cached uploads don't list yet, whatever state arrives in between", () => {
+    const state = resume();
+    const contents = [
+      semiChannelItem({
+        index: 5,
+        title: "Keep this"
+      })
+    ];
+    expect(
+      session.findRemovedVideoIds({
+        contents,
+        state
+      })
+    ).toEqual(new Set());
+  });
+
+  it("leaves a passing video to YouTube on a subscribe before the cached uploads list it", () => {
+    resume();
+    const contents = [
+      semiChannelItem({
+        index: 5,
+        title: "Keep this"
+      })
+    ];
+    const subscribed = pageState({
+      isSubscribed: true,
+      followedUploads: []
+    });
+    session.trackSubscriptionTransitions(subscribed);
+    expect(
+      session.findRemovedVideoIds({
+        contents,
+        state: subscribed
+      })
+    ).toEqual(new Set());
+  });
+
+  it("takes out a video whose rejecting verdict arrives later", () => {
+    const pending = resume({
+      filter: AI_FILTER,
+      isAiEnabled: true
+    });
+    const contents = [semiChannelItem({ index: 2 })];
+    const judged: PageState = {
+      ...pending,
+      aiVerdicts: {
+        [getAiFilterKey(AI_FILTER)]: {
+          [videoId(2)]: false
+        }
+      }
+    };
+    expect(
+      session.findRemovedVideoIds({
+        contents,
+        state: judged
+      })
+    ).toEqual(new Set([videoId(2)]));
+  });
+
+  it("takes out a rejected video that an older feed page brings in after the feed was clean", () => {
+    const state = resume();
+    const cleanContents = [semiChannelItem({ index: 1 })];
+    expect(
+      session.findRemovedVideoIds({
+        contents: cleanContents,
+        state
+      })
+    ).toEqual(new Set());
+
+    const contents = [...cleanContents, semiChannelItem({ index: 2 })];
+    expect(
+      session.findRejectedResumedIds({
+        contents,
+        state
+      })
+    ).toEqual([videoId(2)]);
+    expect(
+      session.findRemovedVideoIds({
+        contents,
+        state
+      })
+    ).toEqual(new Set([videoId(2)]));
+  });
+
+  it("takes out a passing video once the semi-subscription is dropped too", () => {
+    const state = resume();
+    const dropped: PageState = {
+      ...state,
+      subscriptions: {},
+      followedUploads: []
+    };
+    session.trackSubscriptionTransitions(dropped);
+    expect(
+      session.findRemovedVideoIds({
+        contents: [semiChannelItem({ index: 1 })],
+        state: dropped
+      })
+    ).toEqual(new Set([videoId(1)]));
+  });
+
   it("forgets the resume when the user subscribes again first", () => {
     resume();
     const subscribed = pageState({
@@ -180,7 +274,7 @@ describe("a semi-subscription switched back to following by an official unsubscr
       followedUploads: []
     });
     session.trackSubscriptionTransitions(subscribed);
-    expect(session.hasResumedChannels()).toBe(false);
+    expect(session.listResumedChannelIds()).toEqual([]);
     expect(
       session.findRemovedVideoIds({
         contents: [semiChannelItem({ index: 2 })],
@@ -217,6 +311,73 @@ describe("a semi-subscription switched back to following by an official unsubscr
         state
       })
     ).toEqual(new Set([videoId(2), videoId(3)]));
+  });
+});
+
+describe("a semi-subscription dropped while away from the feed, its channel then subscribed to", () => {
+  const followed = pageState({
+    isSubscribed: false,
+    followedUploads: [CACHED_PASSING_VIDEO]
+  });
+  const dropped: PageState = {
+    ...followed,
+    subscriptions: {},
+    followedUploads: []
+  };
+  const contents = [semiChannelItem({ index: 1 })];
+
+  it("leaves the video it had inserted to YouTube, which lists it now", () => {
+    session.trackSubscriptionTransitions(followed);
+    session.recordFeedChange({
+      insertedIds: [CACHED_PASSING_VIDEO.videoId],
+      removedIds: []
+    });
+    session.trackSubscriptionTransitions(dropped);
+    expect(
+      session.findRemovedVideoIds({
+        contents,
+        state: dropped
+      })
+    ).toEqual(new Set([CACHED_PASSING_VIDEO.videoId]));
+
+    officialSubscriptions.set(CHANNEL_ID, true);
+    expect(
+      session.findRemovedVideoIds({
+        contents,
+        state: dropped
+      })
+    ).toEqual(new Set());
+  });
+
+  it("no longer judges its videos by a resume the feed never settled", () => {
+    const subscribed = pageState({
+      isSubscribed: true,
+      followedUploads: []
+    });
+    session.trackSubscriptionTransitions(subscribed);
+    session.trackSubscriptionTransitions(followed);
+    session.trackSubscriptionTransitions(dropped);
+
+    // Saved anew while subscribed: only its hide filter is set
+    const savedAnew: PageState = {
+      ...subscribed,
+      subscriptions: Object.fromEntries(
+        Object.entries(subscribed.subscriptions).map(([channelId, subscription]) => [
+          channelId,
+          {
+            ...subscription,
+            followFilter: null
+          }
+        ])
+      )
+    };
+    session.trackSubscriptionTransitions(savedAnew);
+    expect(
+      session.findRemovedVideoIds({
+        contents: [semiChannelItem({ index: 2 })],
+        state: savedAnew
+      })
+    ).toEqual(new Set());
   });
 });
 
@@ -296,6 +457,48 @@ describe("a semi-subscription's Shorts across a subscribe and an unsubscribe", (
         state: editedFilter
       })
     ).toEqual(new Set([short.videoId]));
+  });
+});
+
+describe("a semi-subscription's Short whose channel is dropped, then subscribed to", () => {
+  it("leaves the Short to YouTube, though it names no channel", () => {
+    const short = {
+      ...feedVideo({
+        index: 60,
+        hours: 2,
+        isShort: true
+      }),
+      title: "Keep this Short"
+    };
+    const followed = pageState({
+      isSubscribed: false,
+      followedUploads: [short]
+    });
+    session.trackSubscriptionTransitions(followed);
+    session.recordFeedChange({
+      insertedIds: [short.videoId],
+      removedIds: []
+    });
+    const dropped: PageState = {
+      ...followed,
+      subscriptions: {},
+      followedUploads: []
+    };
+    session.trackSubscriptionTransitions(dropped);
+    expect(
+      session.findRemovedVideoIds({
+        contents: [],
+        state: dropped
+      })
+    ).toEqual(new Set([short.videoId]));
+
+    officialSubscriptions.set(short.channelId, true);
+    expect(
+      session.findRemovedVideoIds({
+        contents: [],
+        state: dropped
+      })
+    ).toEqual(new Set());
   });
 });
 

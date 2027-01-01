@@ -10,8 +10,8 @@ import type { PlacementAnchor } from "#feed/compose/feed-slot";
 import { durationFromRenderer, isMembersOnlyRenderer, titleFromRenderer } from "#feed/items/feed-items";
 import { isShortsInjectionAllowed } from "#feed/live/ytaf";
 import { findHiddenVideoIds } from "#feed/session/hidden-videos";
-import { insertedVideoIds } from "#feed/session/inserted-videos";
-import { judgeResumedChannelVideos } from "#feed/session/resumed-channels";
+import { listInsertedVideoIds } from "#feed/session/inserted-videos";
+import { findSubscribedVideoIds, judgeResumedChannelVideos } from "#feed/session/resumed-channels";
 import { MatchState } from "@/lib/filter/schema/video-filter-schema";
 import { selectFeedVideos } from "@/lib/filter/title-filter";
 import type { PageState } from "@/lib/messaging/page-messaging";
@@ -27,6 +27,14 @@ const PREFETCH_VIDEO_LIMIT = 20;
 
 /** The feed item each inserted video was first placed beside, so a refetched feed never moves it */
 const placementAnchors = new Map<string, PlacementAnchor>();
+
+/** How far back the open feed was loaded, which the grid stops telling once its oldest video was taken out */
+let gridLoadedSince: number | null = null;
+
+/** Called with every change to the open feed, and with each new load of it - null when that one wasn't changed */
+export function rememberLoadedSpan(loadedSince: number | null) {
+  gridLoadedSince = loadedSince;
+}
 
 /**
  * A followed upload with the title its tile will show: the native renderer's, once loaded, else the cached one - and
@@ -74,28 +82,54 @@ function desiredFeedVideos(state: PageState) {
 }
 
 /**
- * Feed videos to take out: inserted ones that no longer pass (filter edited, channel dropped, extension switched off),
- * a resumed channel's videos its filter rejects, and the videos a subscribed channel's hide filter hides
+ * The videos of a channel the user unsubscribed from that its follow filter rejects, unless the cached uploads pass
+ * them. With the extension off nothing semi-subscribed passes
+ */
+export function findRejectedResumedIds({ contents, state }: Parameters<typeof judgeResumedChannelVideos>[0]) {
+  const desiredIds = new Set(desiredFeedVideos(state).map(video => video.videoId));
+  return judgeResumedChannelVideos({
+    contents,
+    state
+  })
+    .filter(({ matchState }) => matchState === MatchState.DOES_NOT_MATCH || !state.isExtensionEnabled)
+    .map(({ videoId }) => videoId)
+    .filter(videoId => !desiredIds.has(videoId));
+}
+
+/**
+ * Feed videos to take out: inserted ones that no longer pass (filter edited, channel dropped, extension switched off)
+ * unless the user is subscribed to their channel, a resumed channel's videos its filter rejects, and the videos a
+ * subscribed channel's hide filter hides. A resumed channel's video that passes by its tile stays, as the cached uploads
+ * lag behind a resume
  */
 export function findRemovedVideoIds({ contents, state }: Parameters<typeof judgeResumedChannelVideos>[0]) {
   const desiredIds = new Set(desiredFeedVideos(state).map(video => video.videoId));
-  const removedIds = new Set([...insertedVideoIds].filter(videoId => !desiredIds.has(videoId)));
-  for (const videoId of findHiddenVideoIds({
+  const subscribedIds = findSubscribedVideoIds({
+    contents,
+    state
+  });
+  const removedIds = new Set(
+    listInsertedVideoIds().filter(videoId => !desiredIds.has(videoId) && !subscribedIds.has(videoId))
+  );
+  for (const { videoId, matchState } of judgeResumedChannelVideos({
+    contents,
+    state
+  })) {
+    if (matchState === MatchState.MATCHES) {
+      removedIds.delete(videoId);
+    }
+  }
+  for (const videoId of findRejectedResumedIds({
     contents,
     state
   })) {
     removedIds.add(videoId);
   }
-  for (const { videoId, matchState } of judgeResumedChannelVideos({
+  for (const videoId of findHiddenVideoIds({
     contents,
     state
   })) {
-    // With the extension off nothing semi-subscribed passes
-    const isRejected = matchState === MatchState.DOES_NOT_MATCH || !state.isExtensionEnabled;
-    const isRemovable = isRejected && !desiredIds.has(videoId);
-    if (isRemovable) {
-      removedIds.add(videoId);
-    }
+    removedIds.add(videoId);
   }
   return removedIds;
 }
@@ -104,21 +138,25 @@ function pageLocale() {
   return document.documentElement.lang || navigator.language;
 }
 
+/** `isGrid`: the contents are the open feed's, rather than a response's, which shows its whole span itself */
 export function planForPageState({
   contents,
   state,
-  removedVideoIds
+  removedVideoIds,
+  isGrid = false
 }: {
   contents: readonly unknown[];
   state: PageState;
   removedVideoIds: ReadonlySet<string>;
+  isGrid?: boolean;
 }) {
   const plan = planFeed({
     contents,
     videos: desiredFeedVideos(state),
     now: Date.now(),
     removedVideoIds,
-    anchors: placementAnchors
+    anchors: placementAnchors,
+    loadedSince: isGrid ? gridLoadedSince : null
   });
   for (const [videoId, anchor] of plan.band.placements) {
     if (!placementAnchors.has(videoId)) {
@@ -128,14 +166,21 @@ export function planForPageState({
   return plan;
 }
 
-export function composeForPageState({ contents, state, removedVideoIds }: Parameters<typeof planForPageState>[0]) {
+export function composeForPageState({
+  contents,
+  state,
+  removedVideoIds,
+  isGrid = false
+}: Parameters<typeof planForPageState>[0]) {
   planForPageState({
     contents,
     state,
-    removedVideoIds
+    removedVideoIds,
+    isGrid
   });
   return composeFeedContents({
     anchors: placementAnchors,
+    loadedSince: isGrid ? gridLoadedSince : null,
     contents,
     videos: desiredFeedVideos(state),
     subscriptions: state.subscriptions,

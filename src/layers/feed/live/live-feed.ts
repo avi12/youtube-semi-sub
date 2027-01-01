@@ -10,17 +10,16 @@ import {
   findRemovedVideoIds,
   loadNativesFor,
   planForPageState,
-  prefetchFeedNatives
+  prefetchFeedNatives,
+  rememberLoadedSpan
 } from "#feed/session/feed-session";
 import { takeHideSettingsChange, trackHideSettings } from "#feed/session/hidden-videos";
 import { recordFeedChange } from "#feed/session/inserted-videos";
-import {
-  hasResumedChannels,
-  settleResumedChannels,
-  trackSubscriptionTransitions
-} from "#feed/session/resumed-channels";
+import { listResumedChannelIds, trackSubscriptionTransitions } from "#feed/session/resumed-channels";
 import { isCustomEvent } from "@/lib/dom-guards";
+import type { PageState } from "@/lib/messaging/page-messaging";
 import { getPageState, onPageState } from "@/lib/page/page-state";
+import { createCoalescedRunner } from "@/lib/state/coalesced-runner";
 import { observeSubtree, whenDocumentVisible } from "@/lib/utils/dom";
 import { onYouTubeNavigate, onYouTubeNavigateStart } from "@/lib/youtube/page/navigation";
 import { browseEndpointSchema } from "@/lib/youtube/schemas/browse";
@@ -50,8 +49,7 @@ const navigationDetailSchema = z.looseObject({
     .optional()
 });
 
-let isReconciling = false;
-let isReconcileQueued = false;
+const runReconcile = createCoalescedRunner(reconcile);
 let lastYtafNudgeKey = "";
 
 function isOnFeedPage() {
@@ -143,31 +141,127 @@ function collectInsertedThumbnailUrls({
     .flatMap(item => thumbnailUrlFromGridItem(item) ?? []);
 }
 
-function nudgeYouTubeAutoFeedOnce(key: string) {
-  if (key === lastYtafNudgeKey) {
-    return;
+/** One nudge per change ytaf has to catch up with, named by `key`; an empty one means there is nothing to ask for */
+function nudgeForChange({ key, isForced }: { key: string; isForced: boolean }) {
+  const isNewChange = key !== "" && key !== lastYtafNudgeKey;
+  lastYtafNudgeKey = key;
+
+  if (isNewChange || isForced) {
+    nudgeYouTubeAutoFeed();
+  }
+}
+
+/** Whether the feed shows and is this module's to write - checked again after every wait */
+function isFeedWritable() {
+  return isOnFeedPage() && document.visibilityState === "visible" && !isYouTubeAutoFeedActive();
+}
+
+function composeForGrid({ contents, state }: Parameters<typeof findRemovedVideoIds>[0]) {
+  return composeForPageState({
+    isGrid: true,
+    contents,
+    state,
+    removedVideoIds: findRemovedVideoIds({
+      contents,
+      state
+    })
+  });
+}
+
+/** Whether the latest page state still asks for the change composed from an earlier one */
+function isChangeWanted({
+  contents,
+  state,
+  composed
+}: {
+  contents: readonly unknown[];
+  state: PageState;
+  composed: NonNullable<ReturnType<typeof composeForGrid>>;
+}) {
+  const latestState = getPageState() ?? state;
+  if (latestState === state) {
+    return true;
   }
 
-  lastYtafNudgeKey = key;
-  nudgeYouTubeAutoFeed();
+  const latest = composeForGrid({
+    contents,
+    state: latestState
+  });
+  return (
+    !!latest &&
+    isSameContents({
+      left: latest.insertedIds,
+      right: composed.insertedIds
+    }) &&
+    isSameContents({
+      left: latest.removedIds,
+      right: composed.removedIds
+    })
+  );
+}
+
+/** Resolves to whether the grid is done with; false when something changed meanwhile and it has to be planned anew */
+async function writeFeedChange(grid: FeedGrid) {
+  const state = getPageState();
+  const contents = grid.readContents();
+  const isWritable = isFeedWritable();
+  if (!state || !contents || !isWritable) {
+    return false;
+  }
+
+  const composed = composeForGrid({
+    contents,
+    state
+  });
+  if (!composed) {
+    return true;
+  }
+
+  const insertedIds = new Set(composed.insertedIds);
+  return writeGridContents({
+    grid,
+    contents: cloneMovedGridItems({
+      previous: contents,
+      next: composed.contents
+    }),
+    insertedIds,
+    removedIds: new Set(composed.removedIds),
+    thumbnailUrls: collectInsertedThumbnailUrls({
+      contents: composed.contents,
+      insertedIds
+    }),
+    isAnimated: state.isAnimationsEnabled,
+    isCurrent: () =>
+      isFeedWritable() &&
+      isSameContents({
+        left: grid.readContents(),
+        right: contents
+      }) &&
+      isChangeWanted({
+        contents,
+        state,
+        composed
+      }),
+    onWritten() {
+      recordFeedChange(composed);
+      rememberLoadedSpan(composed.loadedSince);
+    }
+  });
 }
 
 async function reconcile() {
+  const grid = await waitForFeedGrid();
   // A hidden tab's grid drops a write, and ytaf skips a nudge while hidden - both wait for the tab to show
   await whenDocumentVisible();
   const state = getPageState();
-  const isOffFeed = !state || !isOnFeedPage();
-  if (isOffFeed) {
-    return;
-  }
-
-  const grid = await waitForFeedGrid();
   const contents = grid?.readContents();
-  if (!grid || !contents) {
+  const isOnFeed = isOnFeedPage();
+  if (!grid || !contents || !state || !isOnFeed) {
     return;
   }
 
   const plan = planForPageState({
+    isGrid: true,
     contents,
     state,
     removedVideoIds: findRemovedVideoIds({
@@ -179,31 +273,19 @@ async function reconcile() {
   // the ones the response hook adds back - each resume asks it to poll right away. So does a change to what is
   // hidden: the poll's response drops and lists the newly hidden videos, and holds the ones let back in
   if (isYouTubeAutoFeedActive()) {
-    const isResumed = hasResumedChannels();
     const isHideSettingsChanged = takeHideSettingsChange();
-    settleResumedChannels({
-      contents,
-      state
+    const resumedChannelIds = listResumedChannelIds();
+    const isRefetchNeeded = plan.isChanged || resumedChannelIds.length > 0;
+    nudgeForChange({
+      key: isRefetchNeeded
+        ? JSON.stringify([plan.insertedVideos.map(video => video.videoId), plan.removedIds, resumedChannelIds])
+        : "",
+      isForced: isHideSettingsChanged
     });
-
-    if (isResumed || isHideSettingsChanged) {
-      nudgeYouTubeAutoFeed();
-      return;
-    }
-
-    if (plan.isChanged) {
-      const insertedIds = plan.insertedVideos.map(video => video.videoId);
-      nudgeYouTubeAutoFeedOnce(JSON.stringify([insertedIds, plan.removedIds]));
-    }
-
     return;
   }
 
   if (!plan.isChanged) {
-    settleResumedChannels({
-      contents,
-      state
-    });
     return;
   }
 
@@ -212,76 +294,15 @@ async function reconcile() {
     deadline: Date.now() + LIVE_NATIVES_BUDGET_MS
   });
 
-  const currentState = getPageState() ?? state;
-  const currentContents = grid.readContents();
-  const isFeedGone = !currentContents || !isOnFeedPage();
-  if (isFeedGone) {
-    return;
+  const isDone = await writeFeedChange(grid);
+  if (!isDone) {
+    requestReconcile();
   }
-
-  const composed = composeForPageState({
-    contents: currentContents,
-    state: currentState,
-    removedVideoIds: findRemovedVideoIds({
-      contents: currentContents,
-      state: currentState
-    })
-  });
-  if (!composed) {
-    return;
-  }
-
-  const insertedIds = new Set(composed.insertedIds);
-  const isWritten = await writeGridContents({
-    grid,
-    contents: cloneMovedGridItems({
-      previous: currentContents,
-      next: composed.contents
-    }),
-    insertedIds,
-    removedIds: new Set(composed.removedIds),
-    thumbnailUrls: collectInsertedThumbnailUrls({
-      contents: composed.contents,
-      insertedIds
-    }),
-    isAnimated: currentState.isAnimationsEnabled,
-    isCurrent: () =>
-      isOnFeedPage() &&
-      isSameContents({
-        left: grid.readContents(),
-        right: currentContents
-      })
-  });
-  if (!isWritten) {
-    // YouTube re-rendered the grid meanwhile: start over from what it holds now
-    isReconcileQueued = true;
-    return;
-  }
-
-  recordFeedChange(composed);
-  settleResumedChannels({
-    contents: composed.contents,
-    state: currentState
-  });
 }
 
+/** Brings the open feed in step with the latest state; during a run it asks for one more after it */
 function requestReconcile() {
-  if (isReconciling) {
-    isReconcileQueued = true;
-    return;
-  }
-
-  isReconciling = true;
-  reconcile()
-    .finally(() => {
-      isReconciling = false;
-
-      if (isReconcileQueued) {
-        isReconcileQueued = false;
-        requestReconcile();
-      }
-    })
-    .catch(() => {});
+  runReconcile().catch(() => {});
 }
 
 function isFeedNavigation(detail: unknown) {
