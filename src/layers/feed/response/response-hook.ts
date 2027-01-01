@@ -11,6 +11,7 @@ import { z } from "@/lib/zod";
 import { createGuard } from "@/lib/zod-guard";
 
 import { readInitialDataHtml, readSubscriptionsContinuation, readSubscriptionsFeed } from "./feed-response";
+import { findIdsShelvedByOtherPages, recordShelvedIds, trackFirstPage } from "./shelved-shorts";
 
 // Semi-sub videos are injected where every reader of the subscriptions feed gets its data: the Response body
 // (YouTube's own /browse fetch, YouTube Auto Feed's clone of it and its own polls) and, on m.youtube.com, the
@@ -29,9 +30,6 @@ const RESPONSE_PATCH_BUDGET_MS = 1500;
 const NO_REMOVALS: ReadonlySet<string> = new Set();
 
 const isInitialDataObject = createGuard(z.looseObject({}));
-
-/** The Shorts the current feed load put in a shelf already */
-const shelvedShortIds = new Set<string>();
 
 /** The first page's copy: other contents, and the hidden ids beside them */
 type FirstPageCopy = Parameters<NonNullable<ReturnType<typeof readSubscriptionsFeed>>["withContents"]>[0];
@@ -61,28 +59,31 @@ function readFeedPage(data: unknown) {
  * What a page is filled from: a later page only takes the Shorts no earlier page shelved - and on www nothing, its
  * later pages only lose what is hidden
  */
-function stateForPage({ state, isLaterPage }: { state: PageState; isLaterPage: boolean }) {
+function stateForPage({
+  state,
+  page: { contents, isLaterPage }
+}: {
+  state: PageState;
+  page: Pick<NonNullable<ReturnType<typeof readFeedPage>>, "contents" | "isLaterPage">;
+}) {
   if (!isLaterPage) {
     return state;
   }
 
   const isShelfFilledOnLaterPages = getYouTubeSite() === YouTubeSite.MOBILE;
+  const shelvedIds = findIdsShelvedByOtherPages(contents);
   const pageState: PageState = {
     ...state,
     followedUploads: isShelfFilledOnLaterPages
-      ? state.followedUploads.filter(video => video.isShort && !shelvedShortIds.has(video.videoId))
+      ? state.followedUploads.filter(video => video.isShort && !shelvedIds.has(video.videoId))
       : []
   };
   return pageState;
 }
 
-function recordShelvedShorts({ insertedIds, state }: { insertedIds: readonly string[]; state: PageState }) {
+function selectShortIds({ insertedIds, state }: { insertedIds: readonly string[]; state: PageState }) {
   const shortIds = new Set(state.followedUploads.filter(video => video.isShort).map(video => video.videoId));
-  for (const videoId of insertedIds) {
-    if (shortIds.has(videoId)) {
-      shelvedShortIds.add(videoId);
-    }
-  }
+  return insertedIds.filter(videoId => shortIds.has(videoId));
 }
 
 /**
@@ -92,7 +93,7 @@ function recordShelvedShorts({ insertedIds, state }: { insertedIds: readonly str
 function patchFeedDataNow({ data, isInserting }: { data: unknown; isInserting: boolean }) {
   const page = readFeedPage(data);
   if (page && !page.isLaterPage) {
-    shelvedShortIds.clear();
+    trackFirstPage(page.contents);
   }
 
   const state = getPageState();
@@ -106,7 +107,7 @@ function patchFeedDataNow({ data, isInserting }: { data: unknown; isInserting: b
   });
   const pageState = stateForPage({
     state,
-    isLaterPage: page.isLaterPage
+    page
   });
   const composed = composeForPageState({
     contents: page.contents,
@@ -125,9 +126,12 @@ function patchFeedDataNow({ data, isInserting }: { data: unknown; isInserting: b
 
   if (composed) {
     recordFeedChange(composed);
-    recordShelvedShorts({
-      insertedIds: composed.insertedIds,
-      state
+    recordShelvedIds({
+      contents: page.contents,
+      videoIds: selectShortIds({
+        insertedIds: composed.insertedIds,
+        state
+      })
     });
   }
 
@@ -153,7 +157,7 @@ async function patchFeedData(data: unknown) {
     contents: page.contents,
     state: stateForPage({
       state,
-      isLaterPage: page.isLaterPage
+      page
     }),
     removedVideoIds: NO_REMOVALS
   });

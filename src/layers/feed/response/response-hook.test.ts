@@ -390,6 +390,22 @@ describe("the feed response hook", () => {
     expect((await readLaterPage()).shelfIds).toEqual([videoId(60), videoId(90)]);
   });
 
+  it("fills every read of m's later page the same, also after the first page is read again", async () => {
+    site.current = "mobile";
+    await readFirstPageWithoutShelf();
+    const filledShelfIds = [videoId(60), videoId(90)];
+    expect((await readLaterPage()).shelfIds).toEqual(filledShelfIds);
+    expect((await readLaterPage()).shelfIds).toEqual(filledShelfIds);
+
+    await readFirstPageWithoutShelf();
+    const nextPage = await responseAt({
+      url: BROWSE_URL,
+      body: JSON.stringify(feedContinuationResponse([mobileShortsShelf([92])]))
+    }).json();
+    const nextContents = readSubscriptionsContinuation(nextPage)?.contents ?? [];
+    expect(nextContents.flatMap(shelfItemsFromGridItem).map(videoIdFromShelfItem)).toEqual([videoId(92)]);
+  });
+
   it("leaves www's later pages to the live write", async () => {
     const data = await responseAt({
       url: BROWSE_URL,
